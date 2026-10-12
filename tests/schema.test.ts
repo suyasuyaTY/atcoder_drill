@@ -101,6 +101,7 @@ describe("gradeBody / positionParam", () => {
   it("申告", () => {
     expect(gradeBody.parse({ grade: "hard" })).toEqual({ grade: "hard" });
     expect(gradeBody.parse({ grade: "easy", note: "x" })).toEqual({ grade: "easy", note: "x" });
+    expect(gradeBody.parse({ grade: "trivial" })).toEqual({ grade: "trivial" });
     expect(gradeBody.safeParse({ grade: "easy", elapsedSec: 300 }).success).toBe(false);
     expect(gradeBody.safeParse({ grade: "ok" }).success).toBe(false);
     expect(gradeBody.safeParse({ grade: "easy", streak: 1 }).success).toBe(false);

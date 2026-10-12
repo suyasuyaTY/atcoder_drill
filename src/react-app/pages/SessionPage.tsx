@@ -74,6 +74,7 @@ function SessionView({ session }: { session: Session }) {
             res.result.grade,
           ];
           const completed: CompletedSummary = {
+            trivial: grades.filter((x) => x === "trivial").length,
             easy: grades.filter((x) => x === "easy").length,
             hard: grades.filter((x) => x === "hard").length,
             failed: grades.filter((x) => x === "failed").length,

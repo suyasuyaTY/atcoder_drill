@@ -13,7 +13,7 @@ import { Stat } from "../components/Stat";
 import { usePageTitle } from "../hooks/usePageTitle";
 
 /** セッション画面から戻るときに渡す、申告の内訳（SPEC §8.4） */
-export type CompletedSummary = { easy: number; hard: number; failed: number };
+export type CompletedSummary = { trivial: number; easy: number; hard: number; failed: number };
 
 function readCompleted(state: unknown): CompletedSummary | null {
   if (typeof state !== "object" || state === null || !("completed" in state)) return null;
@@ -51,7 +51,7 @@ export function HomePage() {
       {completed && (
         <div className="mb-4">
           <Notice>
-            セッション完了: 余裕 {completed.easy} ・ 苦戦 {completed.hard} ・ 解けず {completed.failed}
+            セッション完了: {completed.trivial > 0 && `卒業 ${completed.trivial} ・ `}余裕 {completed.easy} ・ 苦戦 {completed.hard} ・ 解けず {completed.failed}
           </Notice>
         </div>
       )}

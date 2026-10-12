@@ -190,7 +190,7 @@ export interface FreshGrade {
   grade: Grade;
   note: string | null;
   streakAfter: number;
-  nextReviewAt: string;
+  nextReviewAt: string | null;
 }
 
 /**

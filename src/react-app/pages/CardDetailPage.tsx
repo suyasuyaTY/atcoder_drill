@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { formatJstDate, formatJstDateTime } from "../../lib/format";
 import { problemUrl } from "../../lib/problem-id";
-import { ApiError, useCard, useDeleteCard } from "../api";
+import { ApiError, useCard, useDeleteCard, useGraduateCard } from "../api";
 import { Button } from "../components/Button";
 import { DifficultyDot } from "../components/DifficultyDot";
 import { ExternalLink } from "../components/ExternalLink";
@@ -15,7 +15,7 @@ import { NotFoundPage } from "./NotFoundPage";
 
 type Data = NonNullable<ReturnType<typeof useCard>["data"]>;
 
-const ATTEMPT_KIND = { register: "登録", fresh: "初見", review: "復習" } as const;
+const ATTEMPT_KIND = { register: "登録", fresh: "初見", review: "復習", manual: "卒業させた" } as const;
 
 /** カード詳細と申告履歴（SPEC §8.1 /cards/:id） */
 export function CardDetailPage() {
@@ -64,7 +64,9 @@ function CardView({ data }: { data: Data }) {
   const { card, attempts } = data;
   const navigate = useNavigate();
   const del = useDeleteCard();
+  const graduate = useGraduateCard();
   const [confirming, setConfirming] = useState(false);
+  const [confirmingGraduate, setConfirmingGraduate] = useState(false);
 
   const remove = () =>
     del.mutate(card.id, { onSuccess: () => navigate(`/table?kind=${card.kind}&page=1`, { replace: true }) });
@@ -128,6 +130,42 @@ function CardView({ data }: { data: Data }) {
           </table>
         </div>
       </Panel>
+
+      {card.graduatedAt === null && (
+        <Panel aria-labelledby="graduate-heading" className="flex flex-col gap-3">
+          <h2 id="graduate-heading">卒業させる</h2>
+          <p className="text-ink-muted">
+            簡単すぎてもう解き直さなくてよい問題を、いますぐ卒業にします。以後は出題しません。元に戻せません。申告の履歴には残りますが、グラフと草には数えません。
+          </p>
+          {card.inSession ? (
+            <p className="text-danger">出題中のため卒業させられません。セッションで『卒業』を申告してください。</p>
+          ) : confirmingGraduate ? (
+            <div className="flex flex-wrap items-center gap-3">
+              <span>卒業させますか？</span>
+              <Button
+                onClick={() => graduate.mutate(card.id, { onSuccess: () => setConfirmingGraduate(false) })}
+                disabled={graduate.isPending}
+              >
+                卒業させる
+              </Button>
+              <Button variant="secondary" onClick={() => setConfirmingGraduate(false)} disabled={graduate.isPending}>
+                やめる
+              </Button>
+            </div>
+          ) : (
+            <div>
+              <Button variant="secondary" onClick={() => setConfirmingGraduate(true)}>
+                卒業させる
+              </Button>
+            </div>
+          )}
+          {graduate.isError && (
+            <p className="text-danger" role="alert">
+              {graduate.error.message}
+            </p>
+          )}
+        </Panel>
+      )}
 
       <Panel aria-labelledby="delete-heading" className="flex flex-col gap-3">
         <h2 id="delete-heading">カードを削除</h2>

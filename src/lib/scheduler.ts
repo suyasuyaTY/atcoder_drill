@@ -3,8 +3,9 @@
  * 乱数は引数で注入する（テストでは固定シードを渡す）。
  */
 
-export type Grade = "easy" | "hard" | "failed";
-export const GRADES: readonly Grade[] = ["easy", "hard", "failed"];
+/** trivial は「簡単すぎて復習しなくてよい」。streak に関係なくその場で卒業する */
+export type Grade = "trivial" | "easy" | "hard" | "failed";
+export const GRADES: readonly Grade[] = ["trivial", "easy", "hard", "failed"];
 
 /** 現役カードが取りうる streak。2 に達した時点で卒業するので現役は 0 か 1 */
 export type ActiveStreak = 0 | 1;
@@ -43,6 +44,7 @@ function addDays(date: Date, days: number): Date {
  * - easy   → streak + 1
  * - hard   → 据え置き
  * - failed → 0
+ * - trivial → 2（その場で卒業）
  * 結果が 2 なら卒業。卒業済みカード（streak 2）を渡すのは呼び出し側のバグなので例外。
  */
 export function apply(streak: number, grade: Grade, now: Date): ApplyResult {
@@ -56,7 +58,8 @@ export function apply(streak: number, grade: Grade, now: Date): ApplyResult {
     throw new RangeError("apply: now が不正な Date");
   }
 
-  const next = grade === "easy" ? streak + 1 : grade === "hard" ? streak : 0;
+  const next =
+    grade === "trivial" ? GRADUATION_STREAK : grade === "easy" ? streak + 1 : grade === "hard" ? streak : 0;
 
   if (next >= GRADUATION_STREAK) {
     return { streak: GRADUATION_STREAK, nextReviewAt: null, graduated: true };
@@ -74,15 +77,10 @@ export function apply(streak: number, grade: Grade, now: Date): ApplyResult {
  * - easy   → streak 1、90日後に解禁（次の easy で卒業）
  * - hard   → streak 0、30日後に解禁
  * - failed → streak 0、30日後に解禁
- * streak 0 からの apply なので、登録だけで卒業することはない。
+ * - trivial → その場で卒業
  */
-export function register(
-  firstGrade: Grade,
-  now: Date,
-): Extract<ApplyResult, { graduated: false }> {
-  const r = apply(0, firstGrade, now);
-  if (r.graduated) throw new Error("unreachable: 登録で卒業はしない");
-  return r;
+export function register(firstGrade: Grade, now: Date): ApplyResult {
+  return apply(0, firstGrade, now);
 }
 
 /** draw が見るフィールドだけを要求する。実際の Card 型をそのまま渡せる */

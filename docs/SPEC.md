@@ -16,7 +16,7 @@
 | 初見 | 登録していない問題のうち、プロフィールで選んだもの | プロフィール（§5） |
 
 - 1回のセッションでは両方を混ぜる。初見がある間は初見を多めに出す（既定は3問中2問、§6.2）。1問を確実にするより、多くの問題に触れることを優先するため。初見の候補が減ってくると、自然に復習の割合が増える。
-- 登録した問題は必ず復習に出る。簡単すぎて復習に出したくない問題は、登録しなければよい。
+- 登録した問題は、卒業するまで復習に出る。簡単すぎて解き直さなくてよい問題は、申告で「卒業」を選ぶと、その場で卒業する（§2.2）。すでにあるカードは、カード詳細から卒業させられる（§11.3）。
 - 初見で解いて申告した問題は、その場で登録され、以後は復習に回る。
 
 ## 2. 申告
@@ -27,16 +27,18 @@
 
 ### 2.2 申告の3段階
 
-申告は、横一列につながった3つのボタン「WA | AC | AC」で選ぶ（DESIGN の `GradeBar`）。2つの AC は、下の小さい文字（苦戦 / 余裕）で区別する。登録画面・セッション画面とも同じ部品を使う。
+申告は、横一列につながった4つのボタン「WA | AC | AC | 卒業」で選ぶ（DESIGN の `GradeBar`）。2つの AC は、下の小さい文字（苦戦 / 余裕）で区別する。登録画面・セッション画面とも同じ部品を使う。
 
 | grade | ボタン | 意味 | streak |
 |---|---|---|---|
 | `failed` | WA（解けず） | 自力で AC できなかった（WA のまま、解説・ヒントを見た、撤退した） | 0 にリセット |
 | `hard` | AC（苦戦） | 自力で AC したが苦戦した。自力で WA を直した場合もここ | 据え置き |
 | `easy` | AC（余裕） | 自力で、実装にも余裕があった | +1 |
+| `trivial` | 卒業（簡単すぎ） | 簡単すぎて、もう解き直さなくてよい | 2（その場で卒業） |
 
 - 登録画面では、どれも選んでいない状態が「登録しない」（何も記録しない）。選んだボタンをもう一度押すと選択が外れる。
-- 申告欄の近くに、判断基準を1行で常に表示する:「自力で WA を直して AC できたら『AC 苦戦』。解説・ヒントを見た、または撤退したら『WA』。」
+- 申告欄の近くに、判断基準を1行で常に表示する:「自力で WA を直して AC できたら『AC 苦戦』。解説・ヒントを見た、または撤退したら『WA』。簡単すぎてもう解き直さなくてよければ『卒業』。」
+- `trivial` は自力で解いた申告として、30日グラフと草に数える（§10）。登録画面・初見・復習のどれでも選べる。
 
 ## 3. スケジュール
 
@@ -48,6 +50,7 @@
 
 - 30日・90日は固定日数（暦月ではない）。
 - 次の解禁日は「申告後の streak」で決まる。
+- `trivial` は streak に関係なく 2（卒業）にする（`apply(streak, 'trivial', now)`）。
 - `next_review_at` は締切ではなく解禁日。日ごとのノルマは設けない。
 
 ### 3.1 初回（登録・初見）
@@ -59,6 +62,7 @@
 | AC（余裕） | 1 | 90日後（次も余裕なら卒業） |
 | AC（苦戦） | 0 | 30日後 |
 | WA | 0 | 30日後 |
+| 卒業（簡単すぎ） | 2 | なし（その場で卒業） |
 
 ## 4. コンテストの種類（kind）
 
@@ -205,7 +209,7 @@ React の SPA（Vite でビルドし、Worker の静的アセットとして配�
 | `/session` | セッション（§8.4）。開いているセッションがなければ `/` へ移る |
 | `/register?q=<URL>` | 登録（§7） |
 | `/table?kind=ABC&page=1` | 問題表（§9） |
-| `/cards/:id` | カード詳細と申告履歴。問題・streak・解禁日・申告の履歴（日時・種類・申告・streak の前後・次の解禁・メモ）と「カードを削除」（押すと確認を出す。削除したら問題表へ戻る） |
+| `/cards/:id` | カード詳細と申告履歴。問題・streak・解禁日・申告の履歴（日時・種類・申告・streak の前後・次の解禁・メモ）と「卒業させる」（現役のカードだけ。押すと確認を出す。§11.3）と「カードを削除」（押すと確認を出す。削除したら問題表へ戻る） |
 | `/profile` | プロフィール（§5） |
 | `/login` | トークン入力（`AUTH_MODE=token` で未ログインのとき） |
 | `/debug` | デバッグツール（`/api/me` が `debugTools: true` のときだけ表示） |
@@ -229,6 +233,7 @@ React の SPA（Vite でビルドし、Worker の静的アセットとして配�
 | `POST /api/register/session/close` | 登録を終える |
 | `GET /api/table?kind=ABC&page=1` | 問題表のデータ（20コンテスト分、各セルの状態） |
 | `GET /api/cards/:id`・`DELETE /api/cards/:id` | カード詳細と申告履歴 / カード削除（申告も消える）。GET は `{ card: { …, status（cardStatus）, inSession }, attempts }`（申告は新しい順）。開いているセッションに出題中のカードは削除できない（409 `in_session`。申告を済ませれば削除できる） |
+| `POST /api/cards/:id/graduate` | カード詳細から卒業させる（§11.3）。`{ ok: true }`。卒業済みなら 409 `graduated`、出題中なら 409 `in_session`、楽観ロックに負けたら 409 `conflict`、カードがなければ 404 |
 | `GET /api/profile`・`PUT /api/profile` | プロフィール（§5）。`{ atcoderUserId, targets, minDifficulty, maxDifficulty, freshQuota, otherContests: [{ id, title, problemCount }], freshCandidates }`。PUT の本文は `otherContests` と `freshCandidates` を除いた形で、保存後の内容を返す |
 | `GET /api/contests?q=` | その他のコンテストの検索（ID・名前の部分一致、問題数つき。kind = OTHER で問題が1問以上あるものを新しい順に最大20件） |
 | `/api/debug/*` | デバッグツール（`DEBUG_TOOLS=1` のときだけ。それ以外は 404）。`POST /clock`（`{ addDays }`、いまのずれに足す。±3650日まで）、`POST /clock/reset`、`POST /unlock`（`{ target }`、カード ID か問題 ID）、`POST /sample` |
@@ -248,7 +253,7 @@ React の SPA（Vite でビルドし、Worker の静的アセットとして配�
 - `GradeBar` の補足文は、その問題の streak から `apply()` で計算して表示する（初見は streak 0 として計算する）。確定はサーバーが返した結果で表示し直す。
 - 「問題を開く」は新しいタブで開き、その問題を挑戦中にする。
 - 申告の送信中はボタンを無効にする（二重送信を防ぐ）。
-- 3問とも申告したら、ホームに戻して「セッション完了: 余裕 1 ・ 苦戦 1 ・ 解けず 1」を1回だけ表示する（履歴の state で渡し、表示したら消す。リロードや戻るでは出さない）。
+- 3問とも申告したら、ホームに戻して「セッション完了: 余裕 1 ・ 苦戦 1 ・ 解けず 1」（卒業があれば先頭に「卒業 1 ・ 」）を1回だけ表示する（履歴の state で渡し、表示したら消す。リロードや戻るでは出さない）。
 - 未着手から挑戦中にするのは「開始」か「問題を開く」。挑戦中は同時に1問だけ。
 
 ## 9. 問題表
@@ -284,7 +289,7 @@ AtCoder Problems の Table のように、行をコンテスト、列を問題�
 ### 10.2 直近30日に自力で解いた問題（積み上げ棒グラフ）
 
 - 今日を含む直近30日を、1日1本で並べる。
-- 1本 = その日の `grade IN ('easy', 'hard')` の申告（登録・初見・復習のすべて）。1問1ブロックで、difficulty の色帯ごとに下から易しい順に積む。
+- 1本 = その日の `grade IN ('trivial', 'easy', 'hard')` の申告（登録・初見・復習のすべて。カード詳細から卒業させた `manual` は除く）。1問1ブロックで、difficulty の色帯ごとに下から易しい順に積む。
 - 右上に30日の合計を表示する。
 - 色帯は `problems.difficulty_disp`、問題データが未同期なら `cards.difficulty` を補正した値で決める。
 - 日付のラベルは、今日から7日おきに付ける。
@@ -293,7 +298,7 @@ AtCoder Problems の Table のように、行をコンテスト、列を問題�
 ### 10.3 取り組みの記録（草）
 
 - 直近53週。列が週（日曜始まり）、行が曜日。未来の日は描かない。
-- 数えるのは、その日の申告の数（grade は問わない）。
+- 数えるのは、その日の申告の数（grade は問わない。`manual` は解いていないので除く）。
 - 濃さは5段階: 0 / 1 / 2〜3 / 4〜5 / 6以上。
 - 右上に1年の合計を表示する（表示している53週の合計）。各セルの `title` に「9/14: 3回」と書く。
 - 始まりは、今週の日曜の52週前の日曜（`grassStart`）。集計は `grass(attempts, now)`。`/api/home` の `grass: { weeks: [[{ date, count, level } | null]], total }`（`weeks[列][曜日]`、未来の日は null）。
@@ -304,8 +309,10 @@ AtCoder Problems の Table のように、行をコンテスト、列を問題�
 - 複数テーブルにまたがる書き込みは `db.batch()` で1トランザクションにする。
 - `attempts` は追記専用（例外: 登録の取り消しと、カード削除の CASCADE）。
 
+マイグレーションを当てたあとのテーブル（0001_init に、0002_trivial_grade で `trivial` と `manual` を足したもの）。
+
 ```sql
--- migrations/0001_init.sql
+-- migrations/0001_init.sql + 0002_trivial_grade.sql
 
 CREATE TABLE contests (
   id                 TEXT PRIMARY KEY,       -- 'abc306'
@@ -359,7 +366,7 @@ CREATE TABLE cards (
   streak         INTEGER NOT NULL CHECK (streak IN (0, 1, 2)),
   next_review_at TEXT,                       -- 卒業したら NULL
   graduated_at   TEXT,
-  first_grade    TEXT NOT NULL CHECK (first_grade IN ('easy', 'hard', 'failed')),
+  first_grade    TEXT NOT NULL CHECK (first_grade IN ('trivial', 'easy', 'hard', 'failed')),
   origin         TEXT NOT NULL CHECK (origin IN ('register', 'fresh')),  -- 登録画面か、初見か
   created_at     TEXT NOT NULL,
   CHECK ((graduated_at IS NULL) = (next_review_at IS NOT NULL)),
@@ -395,11 +402,11 @@ CREATE UNIQUE INDEX reg_sessions_one_open ON reg_sessions ((closed_at IS NULL)) 
 CREATE TABLE attempts (
   id             INTEGER PRIMARY KEY AUTOINCREMENT,
   card_id        INTEGER NOT NULL REFERENCES cards (id) ON DELETE CASCADE,
-  kind           TEXT NOT NULL CHECK (kind IN ('register', 'fresh', 'review')),
+  kind           TEXT NOT NULL CHECK (kind IN ('register', 'fresh', 'review', 'manual')),  -- manual: カード詳細から卒業させた
   session_id     INTEGER REFERENCES sessions (id),       -- fresh / review のとき
   reg_session_id INTEGER REFERENCES reg_sessions (id),   -- register のとき
   attempted_at   TEXT NOT NULL,
-  grade          TEXT NOT NULL CHECK (grade IN ('easy', 'hard', 'failed')),
+  grade          TEXT NOT NULL CHECK (grade IN ('trivial', 'easy', 'hard', 'failed')),
   elapsed_sec    INTEGER,                    -- 使わない（§15）。常に NULL
   streak_before  INTEGER NOT NULL,           -- register / fresh は 0
   streak_after   INTEGER NOT NULL,
@@ -434,7 +441,15 @@ attempts に `streak_before` / `streak_after` / `next_review_at` を残すのは
 
 ### 11.2 登録の書き込み
 
-1問ごとに `register(grade, now)` を計算する。cards の INSERT（`origin='register'`）と attempts の INSERT（`kind='register'`、`reg_session_id`）を、全問まとめて1回の batch で実行する。すでにカードがある問題は飛ばし、レスポンスの `skipped` に入れる。画面では「登録済みのため飛ばしました」と表示する。
+1問ごとに `register(grade, now)` を計算する（`trivial` なら卒業した状態のカードを作る）。cards の INSERT（`origin='register'`）と attempts の INSERT（`kind='register'`、`reg_session_id`）を、全問まとめて1回の batch で実行する。すでにカードがある問題は飛ばし、レスポンスの `skipped` に入れる。画面では「登録済みのため飛ばしました」と表示する。
+
+### 11.3 カード詳細から卒業させる
+
+1. カードを読む。卒業済み・出題中なら 409。
+2. `apply(streak, 'trivial', now)` を計算する。batch で次を実行する（どちらも「streak が読んだ値のまま、現役で、出題中でない」ときだけ効く）。
+   - attempts の INSERT（`kind='manual'`、`grade='trivial'`、`session_id`・`reg_session_id` は NULL）
+   - `UPDATE cards SET streak=2, next_review_at=NULL, graduated_at=now`
+3. 解いたわけではないので、`manual` の行は30日グラフと草に数えない（§10）。
 
 ## 12. 時刻
 

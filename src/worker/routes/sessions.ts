@@ -114,7 +114,8 @@ export const sessionRoutes = new Hono<AppEnv>()
             title: problem.title,
             difficulty: problem.difficulty,
             streak: r.streak,
-            nextReviewAt: r.nextReviewAt.toISOString(),
+            nextReviewAt: r.nextReviewAt?.toISOString() ?? null,
+            graduatedAt: r.graduated ? at : null,
             firstGrade: body.grade,
             origin: "fresh",
             createdAt: at,
@@ -123,7 +124,7 @@ export const sessionRoutes = new Hono<AppEnv>()
           grade: body.grade,
           note,
           streakAfter: r.streak,
-          nextReviewAt: r.nextReviewAt.toISOString(),
+          nextReviewAt: r.nextReviewAt?.toISOString() ?? null,
         });
       } catch (e) {
         // 二重送信なら最初の申告の結果を返す。登録画面では出題中の問題を登録しないので、ほかの理由では起きない

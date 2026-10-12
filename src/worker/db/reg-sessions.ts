@@ -42,7 +42,7 @@ export interface RegisterAttempt {
   attemptedAt: string;
   grade: Grade;
   streakAfter: number;
-  nextReviewAt: string;
+  nextReviewAt: string | null;
   note: string | null;
 }
 

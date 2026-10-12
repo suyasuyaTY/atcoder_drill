@@ -6,6 +6,7 @@ const COLOR: Record<Grade, string> = {
   failed: "border border-line-strong bg-grade-failed text-ink",
   hard: "bg-grade-hard text-ink",
   easy: "bg-grade-easy text-surface",
+  trivial: "bg-cell-graduated text-ink",
 };
 
 /** 申告の小さいラベル（DESIGN §3 GradeChip） */

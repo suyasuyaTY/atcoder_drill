@@ -136,9 +136,9 @@ Lato を先に指定するので、英数字は Lato、日本語は Noto Sans JP
 | `Header` | 上記。選択中のナビは `--chip-bg` の地 + 太字 + `aria-current="page"`。右上の名前ピルは白地に `--line` の枠、プロフィール表示中は `--text` の枠 |
 | `Button` | shadcn/ui の Button を DESIGN に合わせて手直ししたもの。`primary`（黒地・白文字）、`secondary`（白地・`--line-strong` の枠）、`outline`（白地・黒枠。「開始」「読み込む」）、`danger`（白地・`--danger` の枠と文字）。高さ 40〜52px |
 | `KindPicker` | 種類のボタン（ABC / ARC / AGC / その他 / すべて）。高さ 48px、角丸 12px、2行（1行目に種類名 14px / 700、2行目に「復習 N ・ 初見 M」11px）。選択中は黒地に白文字、他は白地に枠、両方0件は点線の枠で押せない。選択は URL のクエリ（`?kind=`）に持たせ、`<Link>` で切り替える |
-| `GradeBar` | 申告の部品。登録画面とセッション画面の両方で使う。横一列につながった3つのボタン「WA | AC | AC」。外枠は 1px の `--line-strong`、角丸 10〜12px、`overflow: hidden`、ボタンの間は 1px の縦線。各ボタンは2行で、1行目に「WA」「AC」（太字）、2行目に小さく「解けず」「苦戦」「余裕」。未選択は白地、選択中は WA = 黒地に白文字、AC 苦戦 = `--grade-hard-bg`、AC 余裕 = `--grade-easy-bg`。<br>props は `value: Grade | null`、`onChange`、`size: 'compact' | 'large'`、`hints?`（2行目の結果の文）。中身は3つの `<button>`（`aria-pressed` で選択状態を示す）。<br>登録画面（compact）: 幅 300px、高さ 44px。選択中のボタンをもう一度押すと `null`（= 登録しない）に戻る。<br>セッション画面（large）: 幅いっぱい、高さ 72px。押すと即座に申告を送信する（送信中は3つとも無効）。2行目に結果も書く（「解けず ・ 0 に戻る」「苦戦 ・ 3ヶ月後にまた」「余裕 ・ 卒業」。streak から計算する） |
+| `GradeBar` | 申告の部品。登録画面とセッション画面の両方で使う。横一列につながった4つのボタン「WA | AC | AC | 卒業」。外枠は 1px の `--line-strong`、角丸 10〜12px、`overflow: hidden`、ボタンの間は 1px の縦線。各ボタンは2行で、1行目に「WA」「AC」「卒業」（太字）、2行目に小さく「解けず」「苦戦」「余裕」「簡単すぎ」。未選択は白地、選択中は WA = 黒地に白文字、AC 苦戦 = `--grade-hard-bg`、AC 余裕 = `--grade-easy-bg`、卒業 = `--cell-graduated`（問題表の卒業と同じ緑。黒文字）。<br>props は `value: Grade | null`、`onChange`、`size: 'compact' | 'large'`、`hints?`（2行目の結果の文）。中身は4つの `<button>`（`aria-pressed` で選択状態を示す）。<br>登録画面（compact）: 幅 380px、高さ 44px。選択中のボタンをもう一度押すと `null`（= 登録しない）に戻る。<br>セッション画面（large）: 幅いっぱい、高さ 72px。押すと即座に申告を送信する（送信中は4つとも無効）。2行目に結果も書く（「解けず ・ 0 に戻る」「苦戦 ・ 3ヶ月後にまた」「余裕 ・ 卒業」「簡単すぎ ・ 卒業」。streak から計算する） |
 | `SourceTag` | セッションの各問題に付ける「復習」（`--chip-bg` の地）/「初見」（`--fresh-bg` の地、`--fresh-text`）。11px / 700、ピル |
-| `GradeChip` | 申告の小さいラベル（12px / 700、ピル）。色は申告と同じ |
+| `GradeChip` | 申告の小さいラベル（12px / 700、ピル）。色は申告と同じ（卒業は「卒業 簡単すぎ」） |
 | `FreshTag` | 「初見の対象」（11px / 700、`--fresh-bg` の地、`--fresh-text`）。登録しなくても初見に出る問題の印。`title` で意味を補足する |
 | `ContestPicker` | プロフィールの「その他のコンテスト」。選んだコンテストを黒いピル（右に × ボタン）で並べ、その下に検索欄と結果の一覧（checkbox + ID + 名前 + 問題数）を置く。検索欄は入力が止まって 300ms たったら `GET /api/contests?q=` を呼ぶ |
 | `StreakDots` | 丸2つ（10px、詳細画面は 14px）。達成分は `--grade-easy-bg` で塗り、残りは `--text-faint` の枠。横に「あと N回の余裕で卒業」 |

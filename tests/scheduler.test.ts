@@ -46,6 +46,8 @@ describe("apply", () => {
     [1, "hard", 1, 90],
     [0, "failed", 0, 30],
     [1, "failed", 0, 30],
+    [0, "trivial", 2, null],
+    [1, "trivial", 2, null],
   ])("streak %i + %s → streak %i", (before, grade, after, days) => {
     const r = apply(before, grade, NOW);
     expect(r.streak).toBe(after);
@@ -113,9 +115,14 @@ describe("register", () => {
     expect(r.nextReviewAt).toEqual(daysFrom(NOW, days));
   });
 
+  it("初回 trivial → その場で卒業", () => {
+    const r = register("trivial", NOW);
+    expect(r).toEqual({ streak: 2, nextReviewAt: null, graduated: true });
+  });
+
   it("初回 easy → 次の easy で卒業（最短2回）", () => {
     const first = register("easy", NOW);
-    expect(apply(first.streak, "easy", first.nextReviewAt).graduated).toBe(true);
+    expect(apply(first.streak, "easy", first.nextReviewAt!).graduated).toBe(true);
   });
 });
 

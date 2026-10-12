@@ -235,6 +235,24 @@ export function useCard(id: number) {
   });
 }
 
+/** 卒業させると、カード・ホーム・問題表・登録画面の件数と状態が変わるので取り直す */
+export function useGraduateCard() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      call(client.api.cards[":cardId"].graduate.$post({ param: { cardId: String(id) } })),
+    onSettled: (_data, _error, id) => {
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.card(id) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.homeAll }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tableAll }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.lookupAll }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.regSession }),
+      ]);
+    },
+  });
+}
+
 /** 削除すると、ホーム・問題表・登録画面の件数と状態が変わるので取り直す */
 export function useDeleteCard() {
   const queryClient = useQueryClient();

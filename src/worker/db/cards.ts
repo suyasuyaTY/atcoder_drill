@@ -29,7 +29,9 @@ export interface NewCard {
   title: string;
   difficulty: number | null;
   streak: number;
-  nextReviewAt: string;
+  /** 卒業（trivial）なら NULL */
+  nextReviewAt: string | null;
+  graduatedAt: string | null;
   firstGrade: Grade;
   origin: "register" | "fresh";
   createdAt: string;
@@ -40,7 +42,7 @@ export function insertCard(db: D1Database, c: NewCard): D1PreparedStatement {
     .prepare(
       `INSERT INTO cards (problem_id, contest_id, problem_index, kind, title, difficulty, streak, next_review_at,
                           graduated_at, first_grade, origin, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .bind(
       c.problemId,
@@ -51,6 +53,7 @@ export function insertCard(db: D1Database, c: NewCard): D1PreparedStatement {
       c.difficulty,
       c.streak,
       c.nextReviewAt,
+      c.graduatedAt,
       c.firstGrade,
       c.origin,
       c.createdAt,
@@ -98,7 +101,7 @@ export async function cardDetail(db: D1Database, id: number): Promise<CardDetail
 
 export interface CardAttempt {
   id: number;
-  kind: "register" | "fresh" | "review";
+  kind: "register" | "fresh" | "review" | "manual";
   attemptedAt: string;
   grade: Grade;
   streakBefore: number;
@@ -118,6 +121,35 @@ export async function cardAttempts(db: D1Database, cardId: number): Promise<Card
     .bind(cardId)
     .all<CardAttempt>();
   return results;
+}
+
+export interface ManualGraduation {
+  cardId: number;
+  attemptedAt: string;
+  streakBefore: number;
+  streakAfter: number;
+}
+
+/**
+ * カード詳細から卒業させる（SPEC §11.3）。申告（kind = manual、grade = trivial）を足し、カードを卒業にする。
+ * 読んだ streak で楽観ロックする。出題中のカードは対象外。戻り値は書き込めたか。
+ */
+export async function graduateCard(db: D1Database, g: ManualGraduation): Promise<boolean> {
+  const target = `id = ?1 AND streak = ?3 AND graduated_at IS NULL AND NOT ${IN_OPEN_SESSION("?1")}`;
+  const [insert] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO attempts (card_id, kind, session_id, reg_session_id, attempted_at, grade,
+                               streak_before, streak_after, next_review_at, note)
+         SELECT ?1, 'manual', NULL, NULL, ?2, 'trivial', ?3, ?4, NULL, NULL
+         WHERE EXISTS (SELECT 1 FROM cards WHERE ${target})`,
+      )
+      .bind(g.cardId, g.attemptedAt, g.streakBefore, g.streakAfter),
+    db
+      .prepare(`UPDATE cards SET streak = ?4, next_review_at = NULL, graduated_at = ?2 WHERE ${target}`)
+      .bind(g.cardId, g.attemptedAt, g.streakBefore, g.streakAfter),
+  ]);
+  return (insert?.meta.changes ?? 0) > 0;
 }
 
 /**

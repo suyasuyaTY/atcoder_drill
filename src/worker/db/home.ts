@@ -64,13 +64,13 @@ export interface RecentAttempt {
   cardDifficulty: number | null;
 }
 
-/** since 以降の申告（グラフと草の集計用） */
+/** since 以降の申告（グラフと草の集計用）。カード詳細から卒業させた行（manual）は解いていないので除く */
 export async function attemptsSince(db: D1Database, since: Date): Promise<RecentAttempt[]> {
   const { results } = await db
     .prepare(
       `SELECT a.attempted_at AS attemptedAt, a.grade, p.difficulty_disp AS problemDifficulty, c.difficulty AS cardDifficulty
        FROM attempts a JOIN cards c ON c.id = a.card_id LEFT JOIN problems p ON p.id = c.problem_id
-       WHERE a.attempted_at >= ?`,
+       WHERE a.attempted_at >= ? AND a.kind <> 'manual'`,
     )
     .bind(since.toISOString())
     .all<RecentAttempt>();

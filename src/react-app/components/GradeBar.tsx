@@ -17,10 +17,14 @@ const SELECTED: Record<Grade, string> = {
   failed: "bg-primary text-surface",
   hard: "bg-grade-hard text-ink",
   easy: "bg-grade-easy text-surface",
+  trivial: "bg-cell-graduated text-ink",
 };
 
+/** 選択中に黒文字を使う申告（地が明るい） */
+const DARK_TEXT: ReadonlySet<Grade> = new Set(["hard", "trivial"]);
+
 /**
- * 申告の部品（DESIGN §3 GradeBar）。横一列につながった「WA | AC | AC」。
+ * 申告の部品（DESIGN §3 GradeBar）。横一列につながった「WA | AC | AC | 卒業」。
  * compact（登録画面）は選択中をもう一度押すと null（= 登録しない）に戻る。
  * large（セッション画面）は 720px 以下で縦1列に並べる（DESIGN §7）。
  */
@@ -32,7 +36,7 @@ export function GradeBar({ value, onChange, size = "compact", hints, disabled, l
       aria-label={label}
       className={cn(
         "flex overflow-hidden rounded-lg border border-line-strong bg-surface",
-        large ? "w-full max-md:flex-col md:h-[72px]" : "h-11 w-[300px] max-w-full shrink-0",
+        large ? "w-full max-md:flex-col md:h-[72px]" : "h-11 w-[380px] max-w-full shrink-0",
       )}
     >
       {GRADE_ORDER.map((g) => {
@@ -55,7 +59,7 @@ export function GradeBar({ value, onChange, size = "compact", hints, disabled, l
             <span
               className={cn(
                 large ? "text-xs" : "text-[11px]",
-                selected ? (g === "hard" ? "text-ink" : "text-surface") : "text-ink-muted",
+                selected ? (DARK_TEXT.has(g) ? "text-ink" : "text-surface") : "text-ink-muted",
               )}
             >
               {hints?.[g] ?? GRADE_LABELS[g].sub}
