@@ -52,6 +52,9 @@ export type RegisterItem = RegisterBody["items"][number];
 
 export const cardIdParam = z.object({ cardId: positiveInt });
 
+/** 最近の登録で、最初の申告を直す（SPEC §7.4） */
+export const regradeBody = z.strictObject({ grade });
+
 export const tableQuery = z.object({
   kind: z.enum(CONTEST_KINDS).default("ABC"),
   page: positiveInt.pipe(z.number().max(10000)).default(1),

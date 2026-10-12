@@ -7,7 +7,7 @@ import type { Grade } from "../../lib/scheduler";
 import type { RegisterItem } from "../../shared/schema";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useCloseRegSession, useLookup, useRegister, useRegSession, useUndoRegistration } from "../api";
+import { useLookup, useRecentRegistrations, useRegister, useRegrade, useUndoRegistration } from "../api";
 import { Button } from "../components/Button";
 import { DifficultyDot } from "../components/DifficultyDot";
 import { ExternalLink } from "../components/ExternalLink";
@@ -16,6 +16,7 @@ import { GradeBar } from "../components/GradeBar";
 import { GradeChip } from "../components/GradeChip";
 import { Page, Panel, PanelSkeleton } from "../components/Layout";
 import { Notice } from "../components/Notice";
+import { SourceTag } from "../components/SourceTag";
 import { GRADE_CRITERION } from "../grades";
 import { usePageTitle } from "../hooks/usePageTitle";
 
@@ -36,7 +37,7 @@ export function RegisterPage() {
       <h1 className="mb-1">登録</h1>
       <UrlForm key={`url:${q}`} initial={q} onSubmit={(next) => setParams(next ? { q: next } : {})} />
       {q !== "" && <LookupResult key={`lookup:${q}`} q={q} />}
-      <CurrentRegistrations />
+      <RecentRegistrations />
     </Page>
   );
 }
@@ -232,55 +233,66 @@ function LookupResult({ q }: { q: string }) {
   );
 }
 
-/** 今回の登録（SPEC §7.4）。開いている登録セッションで登録した問題 */
-function CurrentRegistrations() {
-  const session = useRegSession();
+/** 最近の登録（SPEC §7.4）。直近10件の最初の申告を直したり、登録を取り消したりする */
+function RecentRegistrations() {
+  const recent = useRecentRegistrations();
+  const regrade = useRegrade();
   const undo = useUndoRegistration();
-  const close = useCloseRegSession();
+  const busy = regrade.isPending || undo.isPending;
+  const error = regrade.error ?? undo.error;
 
-  if (!session.data?.session) return null;
-  const { items } = session.data;
+  if (!recent.data || recent.data.items.length === 0) return null;
 
   return (
-    <Panel aria-labelledby="current-registrations" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 id="current-registrations">今回の登録（{items.length}問）</h2>
-        <Button variant="secondary" onClick={() => close.mutate()} disabled={close.isPending}>
-          登録を終える
-        </Button>
+    <Panel aria-labelledby="recent-registrations" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h2 id="recent-registrations">最近の登録</h2>
+        <p className="text-[13px] text-ink-muted">
+          直近{recent.data.items.length}件。申告を間違えたら選び直せます。復習の申告が付いた問題と、出題中の問題は直せません。
+        </p>
       </div>
-      {undo.isError && (
+      {error && (
         <p className="text-danger" role="alert">
-          {undo.error.message}
+          {error.message}
         </p>
       )}
-      {items.length === 0 ? (
-        <p className="text-ink-muted">まだ登録していません。</p>
-      ) : (
-        <ul>
-          {items.map((i) => (
-            <li key={i.cardId} className={ROW}>
-              <div className={PROBLEM}>
-                <span className={INDEX}>
-                  {i.contestId} {i.problemIndex}
-                </span>
-                <Link to={`/cards/${i.cardId}`} className="truncate">
-                  {i.title}
-                </Link>
-              </div>
-              <div className="flex shrink-0 items-center gap-3 text-[13px]">
-                <GradeChip grade={i.grade} />
-                <span className="text-ink-muted">{i.nextReviewAt ? `解禁 ${formatJstDate(i.nextReviewAt)}` : "卒業"}</span>
-                {i.canUndo && (
-                  <Button variant="link" size="sm" className="px-1" onClick={() => undo.mutate(i.cardId)} disabled={undo.isPending}>
+      <ul>
+        {recent.data.items.map((i) => (
+          <li key={i.cardId} className={ROW}>
+            <div className={PROBLEM}>
+              <span className={INDEX}>
+                {i.contestId.toUpperCase()} {i.problemIndex}
+              </span>
+              <Link to={`/cards/${i.cardId}`} className="truncate">
+                {i.title}
+              </Link>
+              {i.origin === "fresh" && <SourceTag source="fresh" />}
+              <span className="shrink-0 text-[13px] text-ink-muted">{formatJstDate(i.createdAt)}</span>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-3 text-[13px]">
+              <span className="text-ink-muted">{i.nextReviewAt ? `解禁 ${formatJstDate(i.nextReviewAt)}` : "卒業"}</span>
+              {i.locked === null ? (
+                <>
+                  <GradeBar
+                    label={`${i.problemIndex} ${i.title} の申告を直す`}
+                    value={i.grade}
+                    disabled={busy}
+                    onChange={(g) => g !== null && g !== i.grade && regrade.mutate({ cardId: i.cardId, grade: g })}
+                  />
+                  <Button variant="link" size="sm" className="px-1" onClick={() => undo.mutate(i.cardId)} disabled={busy}>
                     取り消す
                   </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+                </>
+              ) : (
+                <>
+                  <GradeChip grade={i.grade} />
+                  <span className="text-ink-muted">{i.locked === "reviewed" ? "復習済み" : "出題中"}</span>
+                </>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
     </Panel>
   );
 }

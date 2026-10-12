@@ -6,6 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { hc, type ClientResponse, type parseResponse } from "hono/client";
 import type { ContestKind, SessionKind } from "../lib/contest";
+import type { Grade } from "../lib/scheduler";
 import type { ErrorBody, GradeBody, LoginBody, ProfileBody, RegisterBody } from "../shared/schema";
 import type { AppType } from "../worker/index";
 
@@ -48,7 +49,7 @@ export const queryKeys = {
   me: ["me"] as const,
   lookup: (q: string) => ["register", "lookup", q] as const,
   lookupAll: ["register", "lookup"] as const,
-  regSession: ["register", "session"] as const,
+  recentRegistrations: ["register", "recent"] as const,
   tableAll: ["table"] as const,
   table: (kind: ContestKind, page: number) => ["table", kind, page] as const,
   homeAll: ["home"] as const,
@@ -83,18 +84,19 @@ export function useLookup(q: string) {
   });
 }
 
-export function useRegSession() {
+/** 最近の登録（直近10件。SPEC §7.4） */
+export function useRecentRegistrations() {
   return useQuery({
-    queryKey: queryKeys.regSession,
-    queryFn: () => call(client.api.register.session.$get()),
+    queryKey: queryKeys.recentRegistrations,
+    queryFn: () => call(client.api.register.recent.$get()),
   });
 }
 
-/** 登録・取り消しのあとに取り直すもの */
+/** 登録・申告の直し・取り消しのあとに取り直すもの */
 function invalidateRegistration(queryClient: ReturnType<typeof useQueryClient>) {
   return Promise.all([
     queryClient.invalidateQueries({ queryKey: queryKeys.lookupAll }),
-    queryClient.invalidateQueries({ queryKey: queryKeys.regSession }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.recentRegistrations }),
     queryClient.invalidateQueries({ queryKey: queryKeys.tableAll }),
     queryClient.invalidateQueries({ queryKey: queryKeys.homeAll }),
     queryClient.invalidateQueries({ queryKey: queryKeys.cardAll }),
@@ -118,11 +120,12 @@ export function useUndoRegistration() {
   });
 }
 
-export function useCloseRegSession() {
+export function useRegrade() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => call(client.api.register.session.close.$post()),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.regSession }),
+    mutationFn: ({ cardId, grade }: { cardId: number; grade: Grade }) =>
+      call(client.api.register.items[":cardId"].$put({ param: { cardId: String(cardId) }, json: { grade } })),
+    onSettled: () => invalidateRegistration(queryClient),
   });
 }
 
@@ -175,7 +178,7 @@ export function useGrade() {
         queryClient.invalidateQueries({ queryKey: queryKeys.session }),
         queryClient.invalidateQueries({ queryKey: queryKeys.homeAll }),
         queryClient.invalidateQueries({ queryKey: queryKeys.tableAll }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.regSession }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.recentRegistrations }),
         queryClient.invalidateQueries({ queryKey: queryKeys.cardAll }),
       ]);
     },
@@ -247,7 +250,7 @@ export function useGraduateCard() {
         queryClient.invalidateQueries({ queryKey: queryKeys.homeAll }),
         queryClient.invalidateQueries({ queryKey: queryKeys.tableAll }),
         queryClient.invalidateQueries({ queryKey: queryKeys.lookupAll }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.regSession }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.recentRegistrations }),
       ]);
     },
   });
@@ -264,7 +267,7 @@ export function useDeleteCard() {
         queryClient.invalidateQueries({ queryKey: queryKeys.homeAll }),
         queryClient.invalidateQueries({ queryKey: queryKeys.tableAll }),
         queryClient.invalidateQueries({ queryKey: queryKeys.lookupAll }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.regSession }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.recentRegistrations }),
         queryClient.invalidateQueries({ queryKey: queryKeys.profile }),
       ]);
     },

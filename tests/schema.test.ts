@@ -10,6 +10,7 @@ import {
   loginBody,
   positionParam,
   profileBody,
+  regradeBody,
   registerBody,
   tableQuery,
 } from "../src/shared/schema";
@@ -176,5 +177,14 @@ describe("contestsQuery", () => {
     expect(contestsQuery.parse({ q: "typical" })).toEqual({ q: "typical" });
     expect(contestsQuery.safeParse({ q: "" }).success).toBe(false);
     expect(contestsQuery.safeParse({ q: "x".repeat(51) }).success).toBe(false);
+  });
+});
+
+describe("regradeBody", () => {
+  it("grade だけを受け付ける", () => {
+    expect(regradeBody.parse({ grade: "trivial" })).toEqual({ grade: "trivial" });
+    expect(regradeBody.safeParse({ grade: "ok" }).success).toBe(false);
+    expect(regradeBody.safeParse({ grade: "easy", note: "x" }).success).toBe(false);
+    expect(regradeBody.safeParse({}).success).toBe(false);
   });
 });

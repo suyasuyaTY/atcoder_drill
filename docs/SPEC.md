@@ -184,12 +184,14 @@
 
 提出 API は使わない（§2.1）。登録画面に AC / WA は出さない。
 
-### 7.4 登録セッション
+### 7.4 最近の登録（直しと取り消し）
 
-- 登録は「登録セッション」にまとめる。最初に登録したときに自動で開く。
-- 登録画面の下部に、開いている登録セッションで登録した問題を一覧表示する（今回の登録）。各行に「取り消す」を置く。
-- 「取り消す」は、登録セッションが開いていて、そのカードに登録時の申告しかない場合だけできる。カードと、その登録の申告を削除する。セッション（§6.3）に出題中のカードも取り消せない。
-- 「登録を終える」で閉じる。開いてから24時間たった登録セッションは、次に登録したときに自動で閉じ、新しい登録セッションを開く。
+- 登録画面の下部に、カードができた順（新しい順）に直近10件を表示する（最近の登録）。登録画面で登録したカードと、初見で申告してできたカードの両方を含む。初見のカードには「初見」のラベルを付ける。
+- 各行に、最初の申告を選び直す `GradeBar`（compact。いまの申告が選ばれた状態）と「取り消す」を置く。
+- 直せるのは、カードに最初の申告（`register` / `fresh`）しかなく、開いているセッション（§6.3）に出題中でないときだけ。復習の申告が付いたら「復習済み」、出題中なら「出題中」と表示し、申告は `GradeChip` で見せるだけにする。
+- 申告を選び直すと、最初の申告の時刻を基準に `register(grade, attempted_at)` で計算し直す（§11.4）。
+- 「取り消す」は、カードとその申告を削除する。初見のカードなら、閉じたセッションの項目の `card_id` を NULL に戻してから消す（項目は出題した記録として残す）。
+- 登録の申告は「登録セッション」（`reg_sessions`）にまとめて記録する。最初に登録したときに自動で開き、開いてから24時間たったものは次に登録したときに閉じる。画面には出さない。
 
 ## 8. 画面と API
 
@@ -228,9 +230,9 @@ React の SPA（Vite でビルドし、Worker の静的アセットとして配�
 | `POST /api/sessions/current/items/:position/grade` | `{ grade, note? }`。結果（streak の前後、次の解禁日、セッションが閉じたか）を返す: `{ position, result: { grade, streakBefore, streakAfter, nextReviewAt, note }, sessionClosed }`。対象は直近のセッションなので、最後の1問の二重送信（セッションはもう閉じている）でも記録済みの結果を返す。楽観ロックに負けたら 409 |
 | `GET /api/register/lookup?q=<URL>` | URL を解析し、問題の一覧を返す（各問題の difficulty、カードの有無、`isFreshTarget`）。`{ target, contest, problems, manual }`。`manual` は未同期の問題を手入力で登録するときの既定値（`{ problemId, contestId, problemIndex }`）。解析できなければ 400（`invalid_url`）。各問題に `freshTarget`（`isFreshTarget`）と `inSession`（出題中）を付ける |
 | `POST /api/register` | `{ items: [{ problemId, grade, note?, title?, contestId? }] }`（1〜100件、同じ問題は1回まで）。`title` と `contestId` は未同期の問題を手入力で登録するときだけ、組で渡す。`{ registered: [{ cardId, problemId }], skipped: [problemId], inSession: [problemId] }` を返す（`inSession` は出題中で飛ばした問題）。問題データになく `title` もない問題があれば 400（`unknown_problem`）で、何も書き込まない。同時に同じ問題の登録が届いたら 409 |
-| `GET /api/register/session` | 開いている登録セッションと、そこで登録した問題 |
-| `DELETE /api/register/items/:cardId` | 今回の登録から取り消す（§7.4 の条件を満たすときだけ。満たさなければ 409 `cannot_undo`、カードがなければ 404） |
-| `POST /api/register/session/close` | 登録を終える |
+| `GET /api/register/recent` | 最近の登録（§7.4）。`{ items: [{ cardId, problemId, contestId, problemIndex, title, origin, grade, createdAt, nextReviewAt, locked }] }`（`locked` は `'reviewed'`・`'in_session'`・`null`） |
+| `PUT /api/register/items/:cardId` | `{ grade }`。最初の申告を直す（§7.4・§11.4）。直せなければ 409 `cannot_edit`、楽観ロックに負けたら 409 `conflict`、カードがなければ 404 |
+| `DELETE /api/register/items/:cardId` | 登録を取り消す（§7.4 の条件を満たすときだけ。満たさなければ 409 `cannot_edit`、カードがなければ 404） |
 | `GET /api/table?kind=ABC&page=1` | 問題表のデータ（20コンテスト分、各セルの状態） |
 | `GET /api/cards/:id`・`DELETE /api/cards/:id` | カード詳細と申告履歴 / カード削除（申告も消える）。GET は `{ card: { …, status（cardStatus）, inSession }, attempts }`（申告は新しい順）。開いているセッションに出題中のカードは削除できない（409 `in_session`。申告を済ませれば削除できる） |
 | `POST /api/cards/:id/graduate` | カード詳細から卒業させる（§11.3）。`{ ok: true }`。卒業済みなら 409 `graduated`、出題中なら 409 `in_session`、楽観ロックに負けたら 409 `conflict`、カードがなければ 404 |
@@ -307,7 +309,7 @@ AtCoder Problems の Table のように、行をコンテスト、列を問題�
 
 - 日時はすべて UTC の ISO 8601 文字列で保存し、表示は JST にする。
 - 複数テーブルにまたがる書き込みは `db.batch()` で1トランザクションにする。
-- `attempts` は追記専用（例外: 登録の取り消しと、カード削除の CASCADE）。
+- `attempts` は追記専用（例外: 最近の登録での最初の申告の直しと取り消し（§11.4）、カード削除の CASCADE）。
 
 マイグレーションを当てたあとのテーブル（0001_init に、0002_trivial_grade で `trivial` と `manual` を足したもの）。
 
@@ -451,6 +453,14 @@ attempts に `streak_before` / `streak_after` / `next_review_at` を残すのは
    - `UPDATE cards SET streak=2, next_review_at=NULL, graduated_at=now`
 3. 解いたわけではないので、`manual` の行は30日グラフと草に数えない（§10）。
 
+### 11.4 最初の申告の直し
+
+1. カードの最初の申告（`kind IN ('register', 'fresh')`）を読む。直せる条件（§7.4）を満たさなければ 409。同じ申告なら何もしない。
+2. `register(新しい grade, 最初の申告の attempted_at)` を計算する。batch で次を実行する（どちらも「読んだ申告のままで、直せる条件を満たす」ときだけ効く）。
+   - attempts の UPDATE（`grade`・`streak_after`・`next_review_at`。`attempted_at` は変えない）
+   - cards の UPDATE（`first_grade`・`streak`・`next_review_at`・`graduated_at`。卒業なら `graduated_at` は最初の申告の時刻）
+3. 復習の申告が付いたあとは直さない。あとの申告の `streak_before` が変わってしまうため。
+
 ## 12. 時刻
 
 - サーバー側の現在時刻は `src/worker/clock.ts` の `now(env)` から取る。ずれの計算は純粋関数として `src/lib/clock.ts` に置く。
@@ -523,7 +533,7 @@ Worker の中では取得しない。Workers Free の CPU 時間は1回 10ms で
 ## 18. 未決事項（v1 では作らない）
 
 - 卒業した問題の復帰
-- 誤った申告の取り消し（取り消しを表す行を追記する方式が候補）
+- 復習の申告の取り消し（取り消しを表す行を追記する方式が候補。最初の申告は §7.4 で直せる）
 - スマホ最適化（レスポンシブの最低限は v1 でやる）
 
 ## 19. 実装順と状況

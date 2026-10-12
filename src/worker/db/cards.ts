@@ -81,7 +81,8 @@ export interface CardDetail {
   inSession: number;
 }
 
-const IN_OPEN_SESSION = (card: string) =>
+/** 開いているセッションに出題中か（card は SQL の式） */
+export const IN_OPEN_SESSION = (card: string) =>
   `EXISTS (SELECT 1 FROM session_items si JOIN sessions s ON s.id = si.session_id
            WHERE s.closed_at IS NULL AND si.card_id = ${card})`;
 

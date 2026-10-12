@@ -2,12 +2,12 @@
  * 登録（SPEC §7、§11.2）
  */
 
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { contestKind, normalizeIndex } from "../../lib/contest";
 import { isFreshTarget } from "../../lib/eligibility";
 import { guessProblemIndex, parseProblemInput } from "../../lib/problem-id";
 import { register } from "../../lib/scheduler";
-import { cardIdParam, lookupQuery, registerBody } from "../../shared/schema";
+import { cardIdParam, lookupQuery, regradeBody, registerBody } from "../../shared/schema";
 import { now } from "../clock";
 import { cardsByProblemIds, insertCard, type NewCard } from "../db/cards";
 import {
@@ -19,16 +19,8 @@ import {
   type ProblemWithCard,
 } from "../db/problems";
 import { getProfile, type Profile } from "../db/profile";
-import {
-  closeRegSession,
-  closeStale,
-  insertRegisterAttempt,
-  openIfNone,
-  openRegSession,
-  regSessionItems,
-  undoRegistration,
-  type RegisterAttempt,
-} from "../db/reg-sessions";
+import { initialAttempt, recentCards, regradeInitial, undoInitial } from "../db/recent";
+import { closeStale, insertRegisterAttempt, openIfNone, type RegisterAttempt } from "../db/reg-sessions";
 import { apiError } from "../errors";
 import type { AppEnv } from "../types";
 import { validate } from "../validate";
@@ -175,24 +167,38 @@ export const registerRoutes = new Hono<AppEnv>()
     return c.json({ registered, skipped, inSession }, 200);
   })
 
-  .get("/session", async (c) => {
-    const session = await openRegSession(c.env.DB);
-    const items = session ? await regSessionItems(c.env.DB, session.id) : [];
-    return c.json({ session, items }, 200);
+  .get("/recent", async (c) => c.json({ items: await recentCards(c.env.DB) }, 200))
+
+  .put("/items/:cardId", validate("param", cardIdParam), validate("json", regradeBody), async (c) => {
+    const { cardId } = c.req.valid("param");
+    const { grade } = c.req.valid("json");
+    const db = c.env.DB;
+    const initial = await initialAttempt(db, cardId);
+    if (!initial) return apiError(c, 404, "not_found", "カードが見つかりません");
+    if (initial.editable !== 1) return cannotEdit(c);
+    if (initial.grade === grade) return c.json({ ok: true as const }, 200);
+    // 直した申告で、最初の申告の時刻から計算し直す
+    const r = register(grade, new Date(initial.attemptedAt));
+    const written = await regradeInitial(db, {
+      cardId,
+      from: initial.grade,
+      to: grade,
+      streak: r.streak,
+      nextReviewAt: r.nextReviewAt?.toISOString() ?? null,
+      graduatedAt: r.graduated ? initial.attemptedAt : null,
+    });
+    if (!written) return apiError(c, 409, "conflict", "カードの状態が変わりました。読み込み直してください");
+    return c.json({ ok: true as const }, 200);
   })
 
   .delete("/items/:cardId", validate("param", cardIdParam), async (c) => {
     const { cardId } = c.req.valid("param");
-    if (await undoRegistration(c.env.DB, cardId)) return c.json({ ok: true as const }, 200);
+    if (await undoInitial(c.env.DB, cardId)) return c.json({ ok: true as const }, 200);
     const exists = await c.env.DB.prepare("SELECT 1 FROM cards WHERE id = ?").bind(cardId).first();
-    return exists
-      ? apiError(c, 409, "cannot_undo", "この登録は取り消せません（登録を終えたか、すでに申告があります）")
-      : apiError(c, 404, "not_found", "カードが見つかりません");
-  })
-
-  .post("/session/close", async (c) => {
-    await closeRegSession(c.env.DB, await now(c.env));
-    return c.json({ ok: true as const }, 200);
+    return exists ? cannotEdit(c) : apiError(c, 404, "not_found", "カードが見つかりません");
   });
+
+const cannotEdit = (c: Context<AppEnv>) =>
+  apiError(c, 409, "cannot_edit", "この登録は直せません（復習の申告があるか、出題中です）");
 
 type Registered = { cardId: number; problemId: string };
