@@ -41,7 +41,8 @@ export function SessionPage() {
       </Page>
     );
   }
-  if (current.isPending) {
+  // 取り直し中の「なし」は古いかもしれないので、確かめてからホームへ戻す
+  if (current.isPending || (!current.data.session && current.isFetching)) {
     return (
       <Page width="narrow">
         <PanelSkeleton className="h-80" />

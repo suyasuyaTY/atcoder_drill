@@ -156,6 +156,9 @@ export function useCreateSession() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (kind: SessionKind) => call(client.api.sessions.$post({ json: { kind } })),
+    // 引いたセッションをそのまま入れておく。前のセッションが閉じたときの「なし」が残っていると、
+    // /session に移った直後にそれで描いてホームへ戻してしまう
+    onSuccess: (data) => queryClient.setQueryData(queryKeys.session, data),
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.homeAll }),
