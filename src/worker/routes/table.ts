@@ -15,14 +15,15 @@ import { validate } from "../validate";
 export const tableRoutes = new Hono<AppEnv>().get("/", validate("query", tableQuery), async (c) => {
   const { kind, page } = c.req.valid("query");
   const db = c.env.DB;
-  const { fresh: profile } = await getProfile(db);
+  const userId = c.get("userId");
+  const { fresh: profile } = await getProfile(db, userId);
   const others = profile.targets.OTHER;
   const [t, total, contests] = await Promise.all([
     now(c.env),
-    countTableContests(db, kind, others),
-    tableContests(db, kind, others, page),
+    countTableContests(db, userId, kind, others),
+    tableContests(db, userId, kind, others, page),
   ]);
-  const problems = contests.length > 0 ? await tableProblems(db, contests.map((x) => x.id)) : [];
+  const problems = contests.length > 0 ? await tableProblems(db, userId, contests.map((x) => x.id)) : [];
 
   const rows = contests.map((contest) => ({
     contestId: contest.id,

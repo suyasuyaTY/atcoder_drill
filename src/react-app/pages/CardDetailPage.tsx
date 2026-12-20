@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { DIFFICULTY_SOURCE } from "../../lib/difficulty";
 import { formatJstDate, formatJstDateTime } from "../../lib/format";
 import { problemUrl } from "../../lib/problem-id";
 import { ApiError, useCard, useDeleteCard, useGraduateCard } from "../api";
@@ -15,7 +16,7 @@ import { NotFoundPage } from "./NotFoundPage";
 
 type Data = NonNullable<ReturnType<typeof useCard>["data"]>;
 
-const ATTEMPT_KIND = { register: "登録", fresh: "初見", review: "復習", manual: "卒業させた" } as const;
+const ATTEMPT_KIND = { register: "登録", fresh: "初見", review: "復習", manual: "手動で卒業" } as const;
 
 /** カード詳細と申告履歴（SPEC §8.1 /cards/:id） */
 export function CardDetailPage() {
@@ -50,11 +51,11 @@ function CardDetail({ cardId }: { cardId: number }) {
 function statusText(s: Data["card"]["status"], nextReviewAt: string | null): string {
   switch (s.state) {
     case "waiting":
-      return `解禁は ${formatJstDate(nextReviewAt!)}（あと ${s.days}日）`;
+      return `次の復習は${formatJstDate(nextReviewAt!)}から（あと${s.days}日）`;
     case "unlocked":
-      return `解禁中（解禁から ${s.days}日）。復習に出ます`;
+      return `${formatJstDate(nextReviewAt!)}から復習の候補です`;
     case "graduated":
-      return "卒業しました。もう出題しません";
+      return "この問題はもう出題されません";
     default:
       return "";
   }
@@ -87,18 +88,18 @@ function CardView({ data }: { data: Data }) {
         <div className="flex flex-wrap items-center gap-4">
           <ExternalLink href={problemUrl(card.contestId, card.problemId)}>問題を開く</ExternalLink>
           <span className="text-ink-muted">
-            {formatJstDate(card.createdAt)} に{card.origin === "fresh" ? "初見で" : "登録画面で"}登録
+            {formatJstDate(card.createdAt)}{card.origin === "fresh" ? "に初見で登録" : "に登録"}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-4">
           <StreakDots streak={card.streak} size="large" />
           <span>{statusText(card.status, card.nextReviewAt)}</span>
         </div>
-        <p className="text-xs text-ink-muted">difficulty は AtCoder Problems 推定値です。</p>
+        <p className="text-xs text-ink-muted">difficulty は {DIFFICULTY_SOURCE}です。</p>
       </Panel>
 
       <Panel aria-labelledby="history-heading" className="flex flex-col gap-3">
-        <h2 id="history-heading">申告の履歴</h2>
+        <h2 id="history-heading">申告履歴</h2>
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-[13px] [&_td]:border-b [&_td]:border-line-row [&_td]:p-2.5 [&_td]:whitespace-nowrap [&_th]:border-b [&_th]:border-line [&_th]:bg-surface-sub [&_th]:px-2.5 [&_th]:py-2 [&_th]:text-left [&_th]:font-bold [&_th]:whitespace-nowrap [&_th]:text-ink-muted">
             <thead>
@@ -106,8 +107,8 @@ function CardView({ data }: { data: Data }) {
                 <th scope="col">日時</th>
                 <th scope="col">種類</th>
                 <th scope="col">申告</th>
-                <th scope="col">streak</th>
-                <th scope="col">次の解禁</th>
+                <th scope="col">習熟度</th>
+                <th scope="col">復習開始日</th>
                 <th scope="col">メモ</th>
               </tr>
             </thead>
@@ -135,10 +136,10 @@ function CardView({ data }: { data: Data }) {
         <Panel aria-labelledby="graduate-heading" className="flex flex-col gap-3">
           <h2 id="graduate-heading">卒業させる</h2>
           <p className="text-ink-muted">
-            簡単すぎてもう解き直さなくてよい問題を、いますぐ卒業にします。以後は出題しません。元に戻せません。申告の履歴には残りますが、グラフと草には数えません。
+            卒業すると、この問題はもう出題されません。取り消しはできません。履歴に残りますが、ホームのグラフには含まれません。
           </p>
           {card.inSession ? (
-            <p className="text-danger">出題中のため卒業させられません。セッションで『卒業』を申告してください。</p>
+            <p className="text-danger">出題中はここから卒業できません。未申告なら、解答画面で「卒業」を選べます。</p>
           ) : confirmingGraduate ? (
             <div className="flex flex-wrap items-center gap-3">
               <span>卒業させますか？</span>
@@ -170,13 +171,13 @@ function CardView({ data }: { data: Data }) {
       <Panel aria-labelledby="delete-heading" className="flex flex-col gap-3">
         <h2 id="delete-heading">カードを削除</h2>
         <p className="text-ink-muted">
-          カードと申告の履歴をすべて消します。元に戻せません。削除した問題は、初見の対象なら、また初見として出ることがあります。
+          この問題のカードと申告履歴、メモを削除します。元に戻せません。設定によっては再び初見で出題されます。
         </p>
         {card.inSession ? (
-          <p className="text-danger">出題中のため削除できません。セッションで申告を済ませてください。</p>
+          <p className="text-danger">今回の問題をすべて申告すると削除できます。</p>
         ) : confirming ? (
           <div className="flex flex-wrap items-center gap-3">
-            <span>本当に削除しますか？</span>
+            <span>このカードと申告履歴を削除しますか？</span>
             <Button variant="danger" onClick={remove} disabled={del.isPending}>
               削除する
             </Button>

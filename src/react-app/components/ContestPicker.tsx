@@ -27,7 +27,7 @@ export function ContestPicker({ value, onChange }: { value: PickedContest[]; onC
 
   return (
     <div className="flex flex-col gap-2">
-      {value.length > 0 ? (
+      {value.length > 0 && (
         <ul className="flex flex-wrap gap-2" aria-label="選んだコンテスト">
           {value.map((c) => (
             <li
@@ -47,12 +47,10 @@ export function ContestPicker({ value, onChange }: { value: PickedContest[]; onC
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="text-ink-muted">まだ選んでいません。</p>
       )}
 
       <Label htmlFor={inputId} className="mt-2 font-bold">
-        コンテストを検索（ID か名前）
+        コンテスト名か ID で検索
       </Label>
       <Input
         id={inputId}
@@ -67,7 +65,7 @@ export function ContestPicker({ value, onChange }: { value: PickedContest[]; onC
           {search.isError ? (
             <p className="px-4 py-3 text-danger">{search.error.message}</p>
           ) : search.data && search.data.contests.length === 0 ? (
-            <p className="px-4 py-3 text-ink-muted">見つかりません。</p>
+            <p className="px-4 py-3 text-ink-muted">該当するコンテストがありません。</p>
           ) : (
             <ul>
               {search.data?.contests.map((c) => {

@@ -1,9 +1,11 @@
 import { useId, useState, type FormEvent } from "react";
+import { useIsMutating } from "@tanstack/react-query";
 import { FRESH_INDEX_OPTIONS, KIND_LABELS, indexOptionLabel } from "../../lib/contest";
 import type { ProfileBody } from "../../shared/schema";
-import { useProfile, useSaveProfile } from "../api";
+import { queryKeys, useLogout, useMe, useProfile, useSaveProfile } from "../api";
 import { Button } from "../components/Button";
 import { ContestPicker, type PickedContest } from "../components/ContestPicker";
+import { StudyTransfer } from "../components/StudyTransfer";
 import { Notice } from "../components/Notice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,18 +60,66 @@ const toBody = (d: Draft): ProfileBody => ({
 export function ProfilePage() {
   usePageTitle("プロフィール");
   const profile = useProfile();
+  const importing = useIsMutating({ mutationKey: queryKeys.transfer }) > 0;
+  const me = useMe();
 
   return (
     <Page width="profile">
       <h1>プロフィール</h1>
       {profile.isError ? (
-        <Notice role="alert">{profile.error.message}</Notice>
+        <Notice role="alert">
+          <p>{profile.error.message}</p>
+          <Button variant="outline" onClick={() => void profile.refetch()}>プロフィールを再読み込み</Button>
+        </Notice>
       ) : profile.isPending ? (
         <PanelSkeleton className="h-[480px]" />
       ) : (
-        <ProfileForm saved={profile.data} />
+        <fieldset className="min-w-0" disabled={importing}>
+          <ProfileForm saved={profile.data} />
+        </fieldset>
       )}
+      <StudyTransfer />
+      {me.data?.contextId && <LogoutPanel />}
     </Page>
+  );
+}
+
+function LogoutPanel() {
+  const logout = useLogout();
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <Panel className="mt-4 flex flex-col gap-4" aria-labelledby="logout-heading">
+      <div className="flex flex-col items-start gap-3">
+        <h2 id="logout-heading">ログアウト</h2>
+        <p className="text-ink-muted">このブラウザだけログアウトします。</p>
+        <Button variant="secondary" disabled={logout.isPending || confirming} onClick={() => logout.mutate("current")}>
+          ログアウト
+        </Button>
+      </div>
+      <div className="flex flex-col items-start gap-3 border-t border-line pt-4">
+        <h2>すべての端末からログアウト</h2>
+        <p className="text-ink-muted">次回はどの端末でもログインが必要です。</p>
+        {confirming ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <span role="status">すべての端末からログアウトしますか？</span>
+            <Button disabled={logout.isPending} onClick={() => logout.mutate("all")}>
+              {logout.isPending ? "ログアウトしています…" : "ログアウトする"}
+            </Button>
+            <Button variant="secondary" disabled={logout.isPending} onClick={() => {
+              logout.reset();
+              setConfirming(false);
+            }}>やめる</Button>
+          </div>
+        ) : (
+          <Button variant="outline" disabled={logout.isPending} onClick={() => {
+            logout.reset();
+            setConfirming(true);
+          }}>すべての端末からログアウト</Button>
+        )}
+      </div>
+      {logout.isError && <Notice role="alert">{logout.error.message}</Notice>}
+    </Panel>
   );
 }
 
@@ -83,13 +133,13 @@ function ProfileForm({ saved }: { saved: Saved }) {
   const num = (s: string) => s === "" || (/^\d{1,4}$/.test(s) && Number(s) <= 5000);
   const rangeError =
     !num(draft.minDifficulty) || !num(draft.maxDifficulty)
-      ? "difficulty は 0〜5000 の整数で入れてください"
+      ? "difficulty は0〜5000の整数で入力してください。"
       : body.minDifficulty !== null && body.maxDifficulty !== null && body.minDifficulty >= body.maxDifficulty
-        ? "下限は上限より小さくしてください"
+        ? "上限は下限より大きい値にしてください。"
         : null;
   const idError =
     body.atcoderUserId !== null && !/^[A-Za-z0-9_]{3,16}$/.test(body.atcoderUserId)
-      ? "AtCoder ID は英数字と _ の 3〜16 文字です"
+      ? "AtCoder ID は半角英数字と _ で3〜16文字にしてください。"
       : null;
 
   const toggleIndex = (kind: IndexKind, index: string) =>
@@ -109,13 +159,13 @@ function ProfileForm({ saved }: { saved: Saved }) {
       <Panel aria-labelledby="fresh-heading" className="flex flex-col gap-5">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="fresh-heading" className="mb-1">初見で出す問題</h2>
+            <h2 id="fresh-heading" className="mb-1">初見の出題設定</h2>
             <p className="text-ink-muted">
-              登録していなくても出題する問題を選びます。登録した問題は、この設定に関係なく復習に出ます。
+              未登録の問題だけが対象です。復習予定は変わりません。
             </p>
           </div>
           <p className="shrink-0 whitespace-nowrap text-ink-muted">
-            <span className="mr-1 text-[26px] font-black text-ink">{saved.freshCandidates}</span>問が候補
+            候補 <span className="text-[26px] font-black text-ink">{saved.freshCandidates}</span>問
           </p>
         </div>
 
@@ -152,7 +202,7 @@ function ProfileForm({ saved }: { saved: Saved }) {
 
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-bold">その他のコンテスト</h3>
-          <p className="text-ink-muted">選んだコンテストは、全問が初見の候補になります。</p>
+          <p className="text-ink-muted">コンテスト単位で選べます。</p>
           <ContestPicker value={draft.others} onChange={(others) => setDraft((d) => ({ ...d, others }))} />
         </div>
 
@@ -185,13 +235,13 @@ function ProfileForm({ saved }: { saved: Saved }) {
             />
           </div>
           <p className="text-ink-muted">
-            AtCoder Problems 推定値を補正した値です。difficulty がない問題は範囲に関係なく候補に入ります。
+            AtCoder Problems の推定値を補正して使います。推定値のない問題も候補に含めます。
           </p>
           {rangeError && <p className="text-danger">{rangeError}</p>}
         </div>
 
         <fieldset className="flex min-w-0 flex-col gap-2">
-          <legend className="mb-2 text-sm font-bold">3問のうち初見の枠</legend>
+          <legend className="mb-2 text-sm font-bold">初見の問題数（3問中の目安）</legend>
           <div className="inline-flex gap-1 self-start rounded-full bg-chip p-1">
             {[0, 1, 2, 3].map((n) => {
               const id = `${ids.quota}-q${n}`;
@@ -206,14 +256,14 @@ function ProfileForm({ saved }: { saved: Saved }) {
                     onChange={() => setDraft((d) => ({ ...d, freshQuota: n }))}
                   />
                   <label htmlFor={id} className={SEGMENT}>
-                    {n}
+                    {n}問
                   </label>
                 </span>
               );
             })}
           </div>
           <p className="text-ink-muted">
-            初見をこの数まで優先して出し、残りを解禁中の復習で埋めます。復習が溜まってきたら減らしてください。
+            初見と復習のどちらかが足りないときは、もう一方から補います。
           </p>
         </fieldset>
       </Panel>
@@ -221,7 +271,7 @@ function ProfileForm({ saved }: { saved: Saved }) {
       <Panel aria-labelledby="account-heading" className="flex flex-col gap-4">
         <h2 id="account-heading">表示名</h2>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={ids.atcoder} className="leading-normal">AtCoder ID（ヘッダーに出すだけ。提出データは使いません）</Label>
+          <Label htmlFor={ids.atcoder} className="leading-normal">AtCoder ID（任意）</Label>
           <Input
             id={ids.atcoder}
             className="w-60 max-w-full"
@@ -229,6 +279,7 @@ function ProfileForm({ saved }: { saved: Saved }) {
             value={draft.atcoderUserId}
             onChange={(e) => setDraft((d) => ({ ...d, atcoderUserId: e.target.value }))}
           />
+          <p className="text-ink-muted">提出履歴は取得しません。</p>
           {idError && <p className="text-danger">{idError}</p>}
         </div>
       </Panel>

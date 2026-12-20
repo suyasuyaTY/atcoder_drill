@@ -46,13 +46,13 @@ function DebugTools({ offsetDays }: { offsetDays: number }) {
     <Page width="narrow" className="flex flex-col gap-4">
       <div>
         <h1 className="mb-1">デバッグツール</h1>
-        <p className="text-ink-muted">DEBUG_TOOLS=1 のときだけ動きます。本番には出ません。</p>
+        <p className="text-ink-muted">開発環境専用です。</p>
       </div>
 
       <Panel aria-labelledby="debug-clock" className="flex flex-col gap-3">
         <h2 id="debug-clock">時計</h2>
         <p>
-          いまのずれ: <strong>{signed(offsetDays)}</strong>
+          実際の日時との差 <strong>{signed(offsetDays)}</strong>
         </p>
         <form className={ROW} onSubmit={shift}>
           <Label htmlFor={daysId}>ずらす日数（マイナスで戻す）</Label>
@@ -96,7 +96,7 @@ function DebugTools({ offsetDays }: { offsetDays: number }) {
       <Panel aria-labelledby="debug-sample" className="flex flex-col gap-3">
         <h2 id="debug-sample">サンプルデータ</h2>
         <p className="text-ink-muted">
-          ローカルの D1 に、解禁中・待機中・卒業のカードを12枚入れます（同期した問題データから選びます）。
+          同期済みの問題から、復習可能・待機中・卒業のカードを最大12枚追加します。
         </p>
         <div>
           <Button variant="outline" onClick={() => sample.mutate()} disabled={sample.isPending}>

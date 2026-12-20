@@ -1,6 +1,6 @@
 # AGENTS.md
 
-AtCoder の問題を間隔をあけて解き直すための、個人用の復習ドリル。利用者は1人。React の SPA と Hono の JSON API を、1つの Cloudflare Worker から配信する。データは D1 に置く。
+AtCoder の問題を間隔をあけて解き直すための復習ドリル。学習データは利用者ごとに分離済み。Google ログインと招待制を採用している。本番移行の状況は SPEC §19 を参照。React の SPA と Hono の JSON API を、1つの Cloudflare Worker から配信する。データは D1 に置く。
 
 ## まず読むもの
 
@@ -8,8 +8,11 @@ AtCoder の問題を間隔をあけて解き直すための、個人用の復習
 |---|---|---|
 | `docs/SPEC.md` | 挙動の正本（復習と初見、スケジュール、抽選、登録、問題表、グラフ、DB、画面と API、認証）。§19 に実装順と進み具合 | 作業を始める前に必ず |
 | `docs/DESIGN.md` | トークン、コンポーネント、画面ごとの状態 | UI を触るとき |
-| `docs/design/` | 画面案の画像 | UI を作るとき |
+| `docs/drill-er.html` | 0007 適用後の全15表の関係 | DB を触るとき |
+| `docs/drill-auth.html` | 招待・Google 連携・セッションの流れ | 認証・アカウント登録を触るとき |
 | `docs/CLOUDFLARE.md` | インフラの構成、環境変数、デプロイ手順 | 設定・認証・同期を触るとき |
+
+仕様は SPEC、DB の定義は `migrations/`、本番の操作手順は `docs/CLOUDFLARE.md` を参照する。HTML は構成と処理の流れを把握するための補足資料。
 
 仕様が曖昧なときや、仕様にないことを決める必要があるときは、実装を進める前に質問する。小さな判断なら自分で決めてよいが、決めた内容を報告に書き、SPEC にも反映する。
 
@@ -22,8 +25,8 @@ AtCoder の問題を間隔をあけて解き直すための、個人用の復習
 - 開発: `@cloudflare/vite-plugin`（`npm run dev` も workerd で動き、ローカルの D1 につながる）
 - TypeScript（strict、`noUncheckedIndexedAccess`）
 - Cloudflare D1（binding `DB`）。ORM は使わず、`c.env.DB.prepare(...).bind(...)` で素の SQL を書く
-- `jose`（Access の JWT 検証）、`hono/csrf`、`hono/cookie`
-- テスト: Vitest（`src/lib/` の純粋関数と、`src/shared/` のスキーマが対象）
+- `jose`（Google の ID トークン検証）、`hono/cookie`
+- テスト: Vitest（純粋関数、スキーマ、SQLite の移行、ローカル D1 と Hono を使う API テスト）
 - 入れないもの: 状態管理ライブラリ（Redux・Zustand など）、shadcn/ui 以外の UI キット、Tailwind 以外の CSS フレームワーク、グラフのライブラリ、フォームライブラリ
 
 ## コマンド
@@ -52,7 +55,8 @@ src/
     index.ts              アプリ本体。ミドルウェア、ルートのマウント、`export type AppType`
     routes/               me / home / sessions / register / table / cards / profile / contests / debug
     db/                   テーブルごとのクエリ
-    auth.ts               AUTH_MODE ごとの認証
+    auth.ts               AUTH_MODE ごとの認証と userId の確定
+    types.ts              AppEnv と認証後のコンテキスト
     errors.ts             エラーのレスポンス（apiError）
     validate.ts           zod の検証（失敗したら 400）
     env.d.ts              wrangler types が拾わない secret などの型
@@ -83,7 +87,7 @@ src/
     format.ts             JST の表示、「あと N日」
 migrations/               0001_init.sql から連番
 scripts/                  sync-problems.ts（Node で実行）
-tests/                    lib と shared のテスト
+tests/                    lib・shared・移行・利用者分離のテスト
 ```
 
 ディレクトリ名（`src/worker/`、`src/react-app/`）は Cloudflare の `vite-react-template` に合わせている。
@@ -128,9 +132,16 @@ tests/                    lib と shared のテスト
 ### セキュリティ
 
 22. 認証は fail closed にする。`AUTH_MODE` が未知なら 500。`none` はローカル開発（`DEBUG_TOOLS=1`）のときだけ通す。
-23. データは `/api/*` からだけ返す。静的アセットにデータや秘密を埋め込まない（`token` モードでは静的アセットは誰でも取得できる）。
+23. データは `/api/*` からだけ返す。静的アセットにデータや秘密を埋め込まない（静的アセットは誰でも取得できる）。
 24. `/api/debug/*` は `DEBUG_TOOLS=1` のときだけ動かし、それ以外は 404 にする。
 25. シークレットをコード・ログ・コミットに入れない。`.dev.vars` はコミットしない。
+
+### 利用者の分離と登録
+
+- 個人データの所有者は認証済みの `c.get("userId")` から取る。すべての読み書き・結合・集計をその利用者に限定する。リクエストの利用者番号、メール、表示用 AtCoder ID で所有者を決めない。
+- 問題登録の `/register`・`reg_sessions`、出題の `sessions`、ログイン用の `auth_sessions` を区別する。申告は本人の `sessionId` と位置で照合する。プロフィール未保存でも利用可能にする。
+- 招待と Google ログインでは、未連携の利用者1を最初の訪問者に渡さない。認証失敗時に旧認証や固定 ID に戻さない。利用者間の分離は `tests/multi-user*.test.ts` で回帰確認する。
+- 本番操作・DB 書き出しは明示的な依頼がある場合だけ行う。移行時の暗号化保管は SPEC §16 に従う。認証トークン、招待 URL、個人データをログ・Git・Actions 成果物に含めない。
 
 ### 依存
 

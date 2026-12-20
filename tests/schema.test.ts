@@ -7,7 +7,9 @@ import {
   debugUnlockBody,
   gradeBody,
   homeQuery,
-  loginBody,
+  googleBody,
+  joinBody,
+  emptyBody,
   positionParam,
   profileBody,
   regradeBody,
@@ -15,20 +17,32 @@ import {
   tableQuery,
 } from "../src/shared/schema";
 
-describe("loginBody", () => {
-  it("トークンを受け付ける", () => {
-    expect(loginBody.parse({ token: "abc" })).toEqual({ token: "abc" });
+describe("認証の入力", () => {
+  it("Google の credential と任意の招待だけを受け付ける", () => {
+    expect(googleBody.parse({ credential: "abc" })).toEqual({ credential: "abc" });
+    for (const body of [{}, { token: "abc" }, { credential: "" }, { credential: "x".repeat(8193) },
+      { credential: 1 }, { credential: "abc", userId: 1 }, { credential: "abc", sub: "other" }]) {
+      expect(googleBody.safeParse(body).success).toBe(false);
+    }
   });
 
-  it("空・長すぎる・型違い・欠けは拒否", () => {
-    expect(loginBody.safeParse({ token: "" }).success).toBe(false);
-    expect(loginBody.safeParse({ token: "x".repeat(1025) }).success).toBe(false);
-    expect(loginBody.safeParse({ token: 1 }).success).toBe(false);
-    expect(loginBody.safeParse({}).success).toBe(false);
+  it("招待と確認の形式を区別し、確定時に本人や招待を指定できない", () => {
+    const invitationToken = "a".repeat(43);
+    const confirmationId = "B_1-".repeat(4);
+    expect(googleBody.safeParse({ credential: "x", invitationToken }).success).toBe(true);
+    expect(joinBody.safeParse({ confirmationId }).success).toBe(true);
+    for (const bad of ["", "a".repeat(44), "a".repeat(42), "!".repeat(43), confirmationId, null]) {
+      expect(googleBody.safeParse({ credential: "x", invitationToken: bad }).success).toBe(false);
+    }
+    for (const body of [{}, { confirmationId: invitationToken }, { confirmationId: "/".repeat(16) },
+      { confirmationId, sub: "x" }, { confirmationId, invitationToken }, { confirmationId, userId: 1 }]) {
+      expect(joinBody.safeParse(body).success).toBe(false);
+    }
   });
 
-  it("余計なキーは拒否", () => {
-    expect(loginBody.safeParse({ token: "abc", admin: true }).success).toBe(false);
+  it("引数なしの変更操作は空の JSON オブジェクトだけ", () => {
+    expect(emptyBody.parse({})).toEqual({});
+    for (const body of [null, [], { userId: 1 }]) expect(emptyBody.safeParse(body).success).toBe(false);
   });
 });
 
@@ -46,6 +60,7 @@ describe("registerBody", () => {
     const many = Array.from({ length: 101 }, (_, i) => ({ problemId: `x_${i}`, grade: "hard" }));
     expect(registerBody.safeParse({ items: many }).success).toBe(false);
     expect(registerBody.safeParse({ items: [item, { ...item, grade: "failed" }] }).success).toBe(false);
+    expect(registerBody.safeParse({ items: [item, { ...item, problemId: "ABC306_D" }] }).success).toBe(false);
   });
 
   it("不正な grade・ID・時間・メモ", () => {
@@ -100,12 +115,20 @@ describe("homeQuery / createSessionBody", () => {
 
 describe("gradeBody / positionParam", () => {
   it("申告", () => {
-    expect(gradeBody.parse({ grade: "hard" })).toEqual({ grade: "hard" });
-    expect(gradeBody.parse({ grade: "easy", note: "x" })).toEqual({ grade: "easy", note: "x" });
-    expect(gradeBody.parse({ grade: "trivial" })).toEqual({ grade: "trivial" });
-    expect(gradeBody.safeParse({ grade: "easy", elapsedSec: 300 }).success).toBe(false);
-    expect(gradeBody.safeParse({ grade: "ok" }).success).toBe(false);
-    expect(gradeBody.safeParse({ grade: "easy", streak: 1 }).success).toBe(false);
+    expect(gradeBody.parse({ sessionId: 7, grade: "hard" })).toEqual({ sessionId: 7, grade: "hard" });
+    expect(gradeBody.parse({ sessionId: 7, grade: "easy", note: "x" })).toEqual({ sessionId: 7, grade: "easy", note: "x" });
+    expect(gradeBody.parse({ sessionId: 7, grade: "trivial" })).toEqual({ sessionId: 7, grade: "trivial" });
+    expect(gradeBody.safeParse({ sessionId: 7, grade: "easy", elapsedSec: 300 }).success).toBe(false);
+    expect(gradeBody.safeParse({ sessionId: 7, grade: "ok" }).success).toBe(false);
+    expect(gradeBody.safeParse({ sessionId: 7, grade: "easy", streak: 1 }).success).toBe(false);
+  });
+
+  it("申告先のセッションIDは正の整数で必須。利用者は指定できない", () => {
+    expect(gradeBody.safeParse({ grade: "hard" }).success).toBe(false);
+    for (const sessionId of [0, -1, 1.1, "1", Number.MAX_SAFE_INTEGER + 1]) {
+      expect(gradeBody.safeParse({ sessionId, grade: "hard" }).success).toBe(false);
+    }
+    expect(gradeBody.safeParse({ sessionId: 7, grade: "hard", userId: 2 }).success).toBe(false);
   });
 
   it("位置は 1〜3", () => {

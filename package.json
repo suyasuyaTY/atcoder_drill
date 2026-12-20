@@ -1,6 +1,6 @@
 {
 	"name": "atcoder-drill",
-	"description": "AtCoder の問題を間隔をあけて解き直す個人用の復習ドリル",
+	"description": "AtCoder の問題を間隔をあけて解き直す復習ドリル",
 	"dependencies": {
 		"@base-ui/react": "^1.8.0",
 		"@hono/zod-validator": "^0.9.1",
@@ -38,17 +38,27 @@
 		"wrangler": "^4.145.0"
 	},
 	"private": true,
+	"license": "MIT",
 	"scripts": {
 		"build": "tsc -b && vite build",
-		"cf-typegen": "wrangler types",
+		"cf-typegen": "wrangler types --env-interface WranglerEnv --strict-vars=false",
 		"check": "npm run build && wrangler deploy --dry-run",
-		"deploy": "npm run build && wrangler deploy",
+		"check:deploy": "tsx scripts/check-deploy.ts",
+		"deploy": "npm run build && npm run check:deploy && wrangler deploy",
 		"dev": "vite",
 		"lint": "eslint .",
 		"preview": "npm run build && vite preview",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"typecheck": "tsc -b",
+		"auth:link-owner": "tsx scripts/link-owner.ts",
+		"invite:create": "tsx scripts/invite.ts create",
+		"invite:list": "tsx scripts/invite.ts list",
+		"invite:revoke": "tsx scripts/invite.ts revoke",
+		"user:list": "tsx scripts/user.ts list",
+		"user:disable": "tsx scripts/user.ts disable",
+		"user:enable": "tsx scripts/user.ts enable",
+		"user:logout-all": "tsx scripts/user.ts logout-all",
 		"db:migrate:local": "wrangler d1 migrations apply DB --local",
 		"db:migrate:remote": "wrangler d1 migrations apply DB --remote",
 		"sync:problems": "tsx scripts/sync-problems.ts"

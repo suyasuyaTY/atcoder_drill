@@ -24,17 +24,18 @@ type Counts = { review: number; fresh: number };
 export const homeRoutes = new Hono<AppEnv>().get("/", validate("query", homeQuery), async (c) => {
   const { kind } = c.req.valid("query");
   const db = c.env.DB;
+  const userId = c.get("userId");
   const t = await now(c.env);
 
-  const { fresh: profile } = await getProfile(db);
+  const { fresh: profile } = await getProfile(db, userId);
   const [recent, unlocked, stats, next, session, ...freshCounts] = await Promise.all([
     // 草の範囲（直近53週）は30日グラフの範囲を含む
-    attemptsSince(db, grassStart(t)),
-    unlockedCountsByKind(db, t),
-    cardStats(db, t),
-    nextUnlockAt(db, kind, t),
-    openSession(db),
-    ...CONTEST_KINDS.map((k) => countFresh(db, profile, k)),
+    attemptsSince(db, userId, grassStart(t)),
+    unlockedCountsByKind(db, userId, t),
+    cardStats(db, userId, t),
+    nextUnlockAt(db, userId, kind, t),
+    openSession(db, userId),
+    ...CONTEST_KINDS.map((k) => countFresh(db, userId, profile, k)),
   ]);
   const freshOf = Object.fromEntries(CONTEST_KINDS.map((k, i) => [k, freshCounts[i] ?? 0])) as Record<
     (typeof CONTEST_KINDS)[number],
@@ -61,7 +62,7 @@ export const homeRoutes = new Hono<AppEnv>().get("/", validate("query", homeQuer
       freshQuota: profile.freshQuota,
       stats: { ...stats, freshCandidates: kinds.ALL.fresh },
       nextUnlockAt: next,
-      openSession: session ? { ...session, ...(await sessionProgress(db, session.id)) } : null,
+      openSession: session ? { ...session, ...(await sessionProgress(db, userId, session.id)) } : null,
       daily: dailySolved(
         recent.map((a) => ({
           attemptedAt: a.attemptedAt,

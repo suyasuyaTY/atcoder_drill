@@ -1,194 +1,187 @@
-# 開発環境のセットアップ（Claude Code に渡す前に人がやること）
+# 開発環境とフォークのセットアップ
 
-ゴール: React の画面と Hono の API がローカルの workerd で動き、D1 がつながり、scheduler のテストが通る状態にしてから Claude Code に渡す。アカウントやシークレットが絡む作業はここで済ませておく。
+## 1. ローカルで起動する
 
-## 構成の要点
-
-| 層 | 選択 |
-|---|---|
-| フロント | React + Vite + React Router + TanStack Query |
-| API | Hono（`/api/*`）+ zod + Hono RPC |
-| 配信 | 1つの Worker。SPA は静的アセットとして配信し、`/api/*` だけ Worker を通す |
-| 開発 | `@cloudflare/vite-plugin`（開発中も workerd で動く） |
-| DB | Cloudflare D1 |
-
-SPA の画面遷移（`/session` など）は静的アセットの SPA フォールバックで `index.html` が返るので、Worker は動かない。Worker が動くのは `/api/*` だけになる。
-
-## 0. 前提
-
-- Node.js 22 以上（`node -v`）
-- Cloudflare アカウント
-- GitHub のリポジトリ（公開。Actions で問題データを同期するため）
-
-## 1. プロジェクトを作る
-
-Cloudflare 公式の「Hono + React + Vite」テンプレートを使う。
+Node.js 24（Actions と同じ版）と npm を用意し、リポジトリをクローンします。以下はルートディレクトリで実行します。ローカル開発に本番 D1 や Google ログインは不要です。
 
 ```sh
-npm create cloudflare@latest -- atcoder-drill --template=cloudflare/templates/vite-react-template
-cd atcoder-drill
-npm i react-router @tanstack/react-query zod @hono/zod-validator jose
-npm i -D vitest tsx
-npx wrangler login
+npm ci
 ```
 
-テンプレートには、`src/react-app/`（React）、`src/worker/index.ts`（Hono。`/api` が1つだけある）、`vite.config.ts`（`react()` と `cloudflare()`）、`wrangler.json(c)` が入っている。`npm run dev` で画面が出て、画面から `/api` を呼べることを確認しておく。テンプレートの見本のコード（カウンターやロゴ）は、Claude Code に消させてよい。
+ルートに `.dev.vars` を用意します。既存ファイルがあれば必要な項目だけを編集します。このファイルと `.wrangler/` は Git の管理対象外です。
 
-## 2. D1 を作る
-
-```sh
-npx wrangler d1 create atcoder-drill
-```
-
-表示された `database_id` を wrangler の設定に書く（wrangler が追記を提案したら任せてよい）。
-
-## 3. 設定ファイル
-
-### `wrangler.jsonc`
-
-テンプレートの設定に、次の項目を足す・直す。テンプレートが `wrangler.json` なら、コメントを書けるように `wrangler.jsonc` に改名してよい。
-
-```jsonc
-{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "atcoder-drill",
-  "main": "./src/worker/index.ts",
-  "compatibility_date": "2026-09-29",
-  "compatibility_flags": ["nodejs_compat"],
-  "observability": { "enabled": true },
-
-  "assets": {
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
-  },
-
-  // Phase A（トークン認証）の間は true。Access に切り替えたら両方 false（docs/CLOUDFLARE.md §4）
-  "workers_dev": true,
-  "preview_urls": false,
-
-  "d1_databases": [
-    {
-      "binding": "DB",
-      "database_name": "atcoder-drill",
-      "database_id": "<ここに database_id>",
-      "migrations_dir": "migrations"
-    }
-  ],
-
-  "vars": {
-    "AUTH_MODE": "token"
-  }
-
-  // Phase B で追加:
-  // "routes": [{ "pattern": "drill.suyasuyaty.com", "custom_domain": true }],
-  // vars に "ACCESS_TEAM_DOMAIN" と "ACCESS_AUD"
-}
-```
-
-`run_worker_first` を忘れると、ブラウザで直接 `/api/...` を開いたときに SPA の `index.html` が返ってしまう。
-
-### `.dev.vars`（git 管理外）
-
-```
+```dotenv
 AUTH_MODE=none
 DEBUG_TOOLS=1
 ```
 
-### `.gitignore` に追記
-
-```
-.dev.vars
-.wrangler/
-```
-
-### `package.json` の scripts
-
-テンプレートの `dev` / `build` / `preview` / `deploy` / `cf-typegen` は残し、次を足す。
-
-```json
-{
-  "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "typecheck": "tsc -b",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
-    "sync:problems": "tsx scripts/sync-problems.ts"
-  }
-}
-```
-
-テンプレートの tsconfig は、アプリ用（`tsconfig.app.json`）と Worker 用（`tsconfig.worker.json`）などに分かれている。`typecheck` がその全部を見るように、参照（references）の設定を確認しておく。`npm run cf-typegen` は、wrangler の設定や `.dev.vars` を変えるたびに実行する。
-
-### tsconfig の追加設定
-
-アプリ用と Worker 用の両方に、次を足す。
-
-```json
-{
-  "compilerOptions": {
-    "strict": true,
-    "noUncheckedIndexedAccess": true
-  }
-}
-```
-
-`src/lib/` と `src/shared/` は、アプリと Worker の両方の `include` に入れる。
-
-## 4. このパッケージのファイルを置く
-
-```
-AGENTS.md
-CLAUDE.md
-docs/SPEC.md  docs/DESIGN.md  docs/CLOUDFLARE.md  docs/SETUP.md
-src/lib/scheduler.ts
-tests/scheduler.test.ts
-```
-
-画面案（キャンバス）を PNG か PDF で書き出して、`docs/design/` に置いておくと、エージェントが見た目を確認できる。
-
 ```sh
-npm test       # 36件通ればよい
-```
-
-## 5. 動作確認
-
-```sh
+npm run cf-typegen
+npm run db:migrate:local
+npm run sync:problems -- --local
 npm run dev
 ```
 
-D1 の疎通を確かめたければ、`src/worker/index.ts` に一時的に次を足して `/api/ping` を開く（確認したら消す）。
+- `wrangler.jsonc` または `.dev.vars` を変更したら、再度 `npm run cf-typegen` で型定義を生成します。コミット前に生成物に秘密が含まれていないか確認します。
+- 同期は AtCoder Problems から問題情報を取得してローカル D1 に書き込みます。既に同期してあれば、毎回の起動は `npm run dev` だけで十分です。
+- 開発用の `none` は認証を省略します。開発サーバーを外部公開しないでください。
 
-```ts
-app.get('/api/ping', async (c) => c.json(await c.env.DB.prepare('SELECT 1 AS ok').first()))
-```
+## 2. 動作を確認する
 
-## 6. トークンの登録と初回デプロイ（任意だがおすすめ）
-
-```sh
-npx wrangler secret put AUTH_TOKEN   # openssl rand -base64 32 などで作った値
-npm run deploy
-```
-
-この時点では認証がまだないので、データは載せない。データを入れるのは、SPEC §19 のステップ1（認証）が済んでからにする。
-
-## 7. GitHub Actions の secrets と variables
-
-リポジトリの Settings › Secrets and variables › Actions に登録する。
-
-- `CLOUDFLARE_API_TOKEN`: Cloudflare のダッシュボードで作る。権限は「Account › D1 › Edit」だけ
-- `CLOUDFLARE_ACCOUNT_ID`
-
-ワークフローのファイル（`.github/workflows/sync.yml`。問題データの同期）は、SPEC §19 のステップ5で Claude Code に作らせる。
-
-## 8. コミットして Claude Code に渡す
+1. Vite が表示した URL でホームを開き、初見候補を確認します。プロフィールは保存前でも初期値で使えます。
+2. 「3問を引く」を押し、リロードして出題が維持されることを確認します。申告後は問題表と履歴を確認します。
+3. 必要に応じて `/debug` でサンプルを入れ、時計を進めて復習の解禁を確認します。確認後は時計を戻します。
 
 ```sh
-git add -A && git commit -m "chore: scaffold react + hono on workers, add scheduler and docs"
+npm test
+npm run typecheck
+npm run build
+npm run lint
 ```
 
-最初の依頼の例:
+テストでは純粋関数・スキーマのほか、SQLite の移行と一時的なローカル D1 での利用者分離も確認します。Google のテストはテスト用の鍵で署名した ID トークンを使い、公開鍵取得の応答をテスト内で差し替えます。実際の Google ログインは §4 で別途確認します。
 
-> AGENTS.md と docs/ を読んで、SPEC §19 のステップ1（土台）を実装して。テンプレートの見本のコードは消してよい。マイグレーション 0001 はローカルにだけ適用して。終わったら、テスト・型チェック・ビルドの結果と、判断した点を報告して。
+## 3. フォーク先で独立して運用する
 
-1ステップ終わるごとに差分を確認してコミットし、それから次のステップを依頼する。
+**本番向けのコマンドを実行する前に、必ず接続先を自分の環境へ変更してください。** クローン直後の `wrangler.jsonc` には元のサイトのドメインと D1 の ID が入っています。
+
+1. 自分の Cloudflare アカウントで Worker の公開先と新しい D1 を用意します。
+2. `wrangler.jsonc` の `name`、`routes`、`d1_databases` の `database_name` と `database_id` を自分の値に変更します。バインディング `DB` と `run_worker_first` の `/api/*` は維持します。型を再生成します。
+3. 独自の Google Web クライアントを登録してください。環境間でクライアントを共有しません。本番には `DEBUG_TOOLS` を設定しません。公開先の設定と設置者連携は [CLOUDFLARE §7](CLOUDFLARE.md#7-google-ログインへの本番移行) を参照してください。
+4. 自動同期する場合は `scripts/sync-problems.ts` の User-Agent に自分のリポジトリを指定し、フォーク先の Actions に自分の認証情報を設定します。対象の D1 を確認してからワークフローを有効にします。
+
+フォーク先で旧環境の DB、認証情報を流用しません。本人の学習記録を移す場合は [§7](#7-自分の学習データを移す) を参照してください。[ライセンスと第三者の表示](licenses/README.md) も確認してください。
+
+## 4. 設置者の Google 連携をローカルで確認する
+
+この操作はローカル D1 の利用者1に対して一度だけ行います。開発用の既存のカード、申告、出題、プロフィールはそのまま残ります。すでに連携済みの場合は通常のログインに進んでください。
+
+1. [Google の設定手順](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid)に従い、ローカル専用のウェブアプリケーション用クライアントを用意します。承認済みの JavaScript 生成元に `http://localhost`、`http://localhost:8789`（管理ツール）、`http://localhost:5173`（アプリ）を登録します。必要に応じて Google 側で自分をテストユーザーに指定します。
+2. 開発サーバーを停止してから `.dev.vars` の該当項目だけを次のように設定します。クライアント ID を自分のものに置き換えてください。クライアントシークレットは使用しません。
+
+```dotenv
+AUTH_MODE=google
+GOOGLE_CLIENT_ID=ここをウェブクライアントIDに置き換える
+DEBUG_TOOLS=1
+```
+
+3. 対話端末で次を実行します。連携ツールはループバックでだけ待ち受けます。
+
+```sh
+npm run cf-typegen
+npm run db:migrate:local
+npm run auth:link-owner -- --local
+```
+
+4. 5分以内に同じ端末のブラウザで `http://localhost:8789` を開き、Google アカウントを選びます。画面のメールアドレスが正しいこと、確認番号が端末と同じことを確認してから、端末に `yes` と入力します。異なる場合は中止してください。確認画面を閉じます。
+5. `npm run dev -- --host localhost --port 5173 --strictPort` で起動し、`http://localhost:5173/login` から同じ Google でログインします。元のカード、メモ、進行中の出題を確認します。プロフィールでログアウトすると同じブラウザの他のタブもログイン画面に移ります。別の未登録アカウントでは利用できないことも確認します。
+6. 認証を省略する開発に戻す場合は §1 の設定に戻し、クライアント ID の行を外して再度型を生成し、開発サーバーを再起動します。ローカル D1 の連携は残ります。
+
+ID トークン、Cookie、Google の識別子をコマンド引数やログに残さないでください。この手順では `--local` を指定します。通常のログインから設置者の連携はできません。
+
+### 開発用の Google Cloud プロジェクトを削除したとき
+
+削除から30日以内なら、[リソースの管理](https://console.cloud.google.com/cloud-resource-manager)で「削除保留中のリソース」を開き、開発用のプロジェクトを選んで「復元」を試せます。復元後はクライアント ID と生成元を確認してください。復元できない場合は開発専用のプロジェクトとクライアントを作成し、上記の3つの生成元を登録して `.dev.vars` の ID を差し替えます。すでにローカルで連携した Google アカウントでログインしてください。[Google の復元手順](https://docs.cloud.google.com/resource-manager/docs/delete-restore-projects?hl=ja)
+
+Google を使わずにローカルの画面を確認する場合は、§1 の開発設定を使えます。本番用や設置者連携用の ID は流用しません。
+
+## 5. 招待をローカルで試す
+
+§4 と同じ Google の設定で開発サーバーを `localhost:5173` に起動します。設置者を連携済みなら、連携コマンドを再実行する必要はありません。招待はこの PC のローカル D1 専用です。
+
+1. 別の端末ウィンドウで `npm run invite:create -- --local` を実行します。招待番号、期限、リンクが表示されます。リンクを表示するのは発行時の一度だけです。端末の出力をログやファイルに転送しないでください。
+2. 同じ PC のシークレットウィンドウなど、ドリルにログインしていないブラウザでリンクを開きます。ログイン済みなら招待は使われません。新規登録の確認には設置者とは別の未登録の Google アカウントを使います。
+3. 表示されたメールアドレスを確認し、5分以内に「このアカウントで登録」を押します。「別のアカウントを選ぶ」で選び直すこともできます。再読み込みした場合は元のリンクを開き直してください。
+4. 最初は学習記録が空で、プロフィールは既定値です。次回からは招待なしで同じ Google を使ってログインできます。登録直後に通信が切れた場合も、まず通常のログインを試してください。
+
+一覧は `npm run invite:list -- --local` で確認します。番号、発行日時、期限、状態だけが表示されます。使用前に取り消すには `npm run invite:revoke -- --local 12` の `12` を対象の番号に置き換えます。確認画面を開いた後でも、まだ登録が確定していなければ取り消せます。
+
+招待は発行から7日間有効で、宛先の指定はありません。最初に登録を確定した1人だけが使えます。紛失・誤送信時は未使用のうちに取り消してください。招待リンクを Git、チャット、スクリーンショットなどに残さないでください。
+
+## 6. 利用者をローカルで管理する
+
+Google 連携済みのアカウントが対象です。ローカル D1 の利用者番号は本番と独立しています。まず一覧で利用者番号と招待番号を確認します。
+
+```sh
+npm run user:list -- --local
+```
+
+利用者番号、招待番号（利用者1は「設置者」）、連携日時（日本時間）、状態、有効なログイン数を表示します。Google のメールや識別子、AtCoder ID は表示しません。ログイン数はブラウザごとのログインの件数で、端末の台数とは異なる場合があります。
+
+| 目的 | コマンド例 |
+|---|---|
+| 利用を停止し、全端末のログインを失効させる | `npm run user:disable -- --local 2` |
+| 同じ Google で再ログインできるようにする | `npm run user:enable -- --local 2` |
+| 利用を許可したまま全端末をログアウトさせる | `npm run user:logout-all -- --local 2` |
+
+`2` を対象の**利用者番号**に置き換えます。招待番号と取り違えないよう確認し、対話端末で同じ利用者番号を入力してください。違う値や空欄なら中止します。利用者1は停止できません。全端末ログアウトは利用者1にも使えます。
+
+本人もプロフィールで「すべての端末からログアウト」→「ログアウトする」を選べます。通常の「ログアウト」は今のブラウザが対象です。復習ドリルからログアウトしても Google へのログインは続きます。
+
+### 動作確認
+
+1. 2つのブラウザで同じ招待済みアカウントにログインし、片方で記録を作ります。もう片方で同じ記録が見えることを確認します。
+2. 片方で全端末のログアウトを実行し、もう片方を再表示してログイン画面に戻ることを確認します。別の利用者には影響しません。
+3. 再ログイン後、管理コマンドで停止します。以後の操作や同じ Google での再ログインは拒否されます。停止を解除すると古いログインは無効のまま、新しいログインで以前の記録に戻れます。
+4. 同じブラウザで別のアカウントに切り替え、ほかのタブに前の表示や入力が残らないことを確認します。
+
+本番用の管理コマンドは [CLOUDFLARE §7](CLOUDFLARE.md#7-google-ログインへの本番移行) を参照してください。
+
+## 7. 自分の学習データを移す
+
+両方の環境で 0007 までのマイグレーションと移行機能が必要です。移行先の設置者は、先に問題データを同期してください。
+
+1. 移行元の「プロフィール」で「学習データをダウンロード」を押し、`atcoder-drill.json` を保存します。未保存の設定変更を含めたい場合は、先に「保存」を押してください。
+2. 移行先にログインし、**プロフィールを保存したり、問題を登録・申告したりする前に**「プロフィール」を開きます。「学習データの取り込み」で JSON ファイルを選ぶと、移行先のサーバーが内容を確認します。自分で管理している、または信頼できる移行先を使ってください。
+3. 書き出し日時、カード・申告・出題・問題の登録履歴の件数、進行中の出題とプロフィールの有無を確認します。移行先で問題を引いただけなら、今の未申告の出題を取り消すことに同意すると取り込めます。「やめる」を選ぶと出題はそのまま残ります。内容が合っていれば「このデータを取り込む」を押します。
+4. 移行先でプロフィール、復習予定、メモを確認します。進行中の出題があれば再開できます。移行元の記録は残ります。既存の記録を統合したり、上書きしたりする機能はありません。
+
+取り込み中に通信が切れた場合は、再送する前にプロフィールと学習記録を確認してください。
+
+カードを削除しても完了済みの出題や問題の登録履歴が残っていると取り込めません。登録履歴しかないファイルで今の出題を取り消すこともできません。取り込み前に形式を試したい場合は、[サンプル JSON](atcoder-drill-sample.json) と [AI に変換を依頼する手順](IMPORT.md) を参照してください。
+
+書き出しは全端末で7日（168時間）に1回です。最初の受付から10分間は追加で2回まで再試行できます。再試行では最新の保存内容を書き出します。前回・次回の日時は日本時間で表示します。
+
+ファイルは最大8 MiBで、メモや表示用 AtCoder ID を含む平文の JSON です。ログイン情報や招待情報は含みません。安全な場所に保管し、Git や共有フォルダに置かないでください。詳細は [SPEC §16.2](SPEC.md#16-バックアップと学習データの移行) を参照してください。
+
+## 8. 本番用の Google ログインを準備する
+
+設置者が Google Cloud で **ウェブ用のクライアント ID を2つ** 作ります。すでにローカルで使っている開発用の ID はそのまま残します。この手順だけで稼働中のサイトや学習記録が変わることはありません。
+
+### 料金と支払い設定
+
+今回使うのは「Google でログイン」の本人確認だけです。通常、OAuth クライアント ID の作成とこのログインには料金がかからず、クレジットカードの登録も不要です。Google Cloud の無料トライアルや有料 API は有効にしません。請求先の設定を勧める表示が出ても、今回はそのままクライアントの作成へ進みます。支払い方法が必須と表示されて進めない場合は、入力せずに画面名とメッセージを確認してください。[Google 認証プラットフォームの請求先に関する説明](https://support.google.com/cloud/answer/15548748?hl=ja)
+
+### A. 本番サイト用を作る
+
+1. [Google Cloud のプロジェクト作成画面](https://console.cloud.google.com/projectcreate)を開きます。名前の例は `atcoder-drill-prod` です。個人のアカウントで組織がなければ「組織なし」で作成します。すでに本番専用のプロジェクトがあればそれを使えます。
+2. 画面上部で本番用のプロジェクトを選び、[Google Auth Platform](https://console.cloud.google.com/auth/overview) を開きます。初回は「開始」または「使ってみる」を押します。初期設定済みなら手順4へ進みます。
+3. アプリ名は「AtCoder 復習ドリル」、ユーザーサポートメールは自分のアドレス、対象は友人もログインできる「外部」を選びます。連絡先に自分のメールアドレスを入力し、ポリシーを確認して同意し、作成します。ロゴと追加の権限は不要です。[Google の初期設定ガイド](https://developers.google.com/workspace/guides/configure-oauth-consent?hl=ja)
+4. [クライアント](https://console.cloud.google.com/auth/clients)を開き「クライアントを作成」を押します。アプリケーションの種類は「ウェブ アプリケーション」、名前は「復習ドリル 本番」にします。
+5. 「承認済みの JavaScript 生成元」の「URI を追加」を押し、次の1行を入力します。末尾にスラッシュや `/login` を付けません。フォーク先では自分の公開先に置き換えます。
+
+   ```text
+   https://drill.suyasuyaty.com
+   ```
+
+6. 「承認済みのリダイレクト URI」は空のまま「作成」を押し、**クライアント ID** を控えます。Google の応答は画面内で受け取ります。[Google のウェブクライアント設定](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid?hl=ja)
+
+### B. 設置者の初回連携用を作る
+
+1. [プロジェクトを作成](https://console.cloud.google.com/projectcreate)して、管理ツール専用に `atcoder-drill-owner` などの名前を付けます。公開サイト用のプロジェクトに localhost を混ぜないために分けます。[Google の環境分離に関する説明](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance?hl=ja)
+2. 画面上部で管理用のプロジェクトを選び、A の手順2〜4を繰り返します。アプリ名とクライアント名は「復習ドリル 設置者連携」にします。ブラウザを使うので、ここも種類は「ウェブ アプリケーション」です。
+3. 「承認済みの JavaScript 生成元」に、以下を **1行ずつ別々に** 追加します。
+
+   ```text
+   http://localhost
+   http://localhost:8789
+   ```
+
+4. リダイレクト URI は空のまま作成し、こちらのクライアント ID も控えます。公開サイトの URL や開発用のポート 5173 は追加しません。
+
+### C. 完了時の確認
+
+- 2つの ID はそれぞれ異なり、末尾はどちらも `.apps.googleusercontent.com` です。見失った場合は該当プロジェクトの「クライアント」で名前を開いて確認できます。
+- 設定担当に渡すのは「本番用」「初回連携用」と区別した **クライアント ID だけ** です。クライアントシークレット、ダウンロードした JSON、パスワード、確認コードは共有しません。
+- 準備段階で「アプリを公開」を押す必要はありません。今回の基本ログインだけなら、Google のテストユーザー一覧への追加も通常不要です。組織の制限がある場合は管理者の設定が優先されます。ドリルへの新規登録には別途招待が必要です。[Google の対象ユーザーとテストの例外](https://support.google.com/cloud/answer/15549945?hl=ja)
+- 初回連携コマンドは[本番移行の手順](CLOUDFLARE.md#73-メンテナンスと切り替え)で実行します。そのときは既存の記録を引き継ぐ Google アカウントを選び、本番サイトでも同じアカウントでログインします。

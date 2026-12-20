@@ -52,7 +52,7 @@ export function isFreshTarget(problem: FreshProblem, profile: FreshProfile, opts
  * isFreshTarget と同じ条件を D1 の SQL にする（problems の別名は p）。件数の集計と抽選に使う。
  * 値はすべて binds で渡す（WHERE 句に利用者の値を埋め込まない）。
  */
-export function buildFreshQuery(profile: FreshProfile, kind: SessionKind): { where: string; binds: unknown[] } {
+export function buildFreshQuery(userId: number, profile: FreshProfile, kind: SessionKind): { where: string; binds: unknown[] } {
   const kinds = kind === "ALL" ? CONTEST_KINDS : [kind];
   const ors: string[] = [];
   const binds: unknown[] = [];
@@ -65,7 +65,8 @@ export function buildFreshQuery(profile: FreshProfile, kind: SessionKind): { whe
   }
   if (ors.length === 0) return { where: "0", binds: [] };
 
-  const where = [`(${ors.join(" OR ")})`, "NOT EXISTS (SELECT 1 FROM cards c WHERE c.problem_id = p.id)"];
+  const where = [`(${ors.join(" OR ")})`, "NOT EXISTS (SELECT 1 FROM cards c WHERE c.user_id = ? AND c.problem_id = p.id COLLATE NOCASE)"];
+  binds.push(userId);
   if (profile.minDifficulty !== null) {
     where.push("(p.difficulty_disp IS NULL OR p.difficulty_disp >= ?)");
     binds.push(profile.minDifficulty);

@@ -27,11 +27,12 @@ export function HomePage() {
   const rawKind = params.get("kind");
   const kind: SessionKind = isSessionKind(rawKind) ? rawKind : "ALL";
   const home = useHome(kind);
+  const count = home.data ? home.data.plan.review + home.data.plan.fresh : 0;
   const create = useCreateSession();
   const navigate = useNavigate();
   const location = useLocation();
 
-  // 「セッション完了」は1回だけ出す。履歴の state は消しておく（リロードや戻るで出し直さない）
+  // 完了時の内訳は1回だけ出す。履歴の state は消しておく（リロードや戻るで出し直さない）
   const [completed] = useState(() => readCompleted(location.state));
   useEffect(() => {
     if (location.state) navigate(location.pathname + location.search, { replace: true, state: null });
@@ -51,7 +52,13 @@ export function HomePage() {
       {completed && (
         <div className="mb-4">
           <Notice>
-            セッション完了: {completed.trivial > 0 && `卒業 ${completed.trivial} ・ `}余裕 {completed.easy} ・ 苦戦 {completed.hard} ・ 解けず {completed.failed}
+            <p>全問の申告が完了しました。</p>
+            <ul className="mt-1 flex flex-wrap gap-x-4 text-sm">
+              {completed.trivial > 0 && <li>卒業 {completed.trivial}問</li>}
+              <li>余裕 {completed.easy}問</li>
+              <li>苦戦 {completed.hard}問</li>
+              <li>解けず {completed.failed}問</li>
+            </ul>
           </Notice>
         </div>
       )}
@@ -65,37 +72,38 @@ export function HomePage() {
           <Panel aria-label="出題" className="flex flex-wrap justify-between gap-8">
             {home.data.openSession ? (
               <div className="flex w-full flex-wrap items-center justify-between gap-4">
-                <p>開いているセッションがあります。全問を申告すると閉じます。</p>
+                <p>残り{home.data.openSession.total - home.data.openSession.graded}問を申告すると、次の問題を引けます。</p>
                 <LinkButton to="/session" size="lg">
-                  セッションを再開（{home.data.openSession.graded} / {home.data.openSession.total}）
+                  続きから解く（{home.data.openSession.graded} / {home.data.openSession.total}）
                 </LinkButton>
               </div>
             ) : (
               <>
-                <div className="flex min-w-0 flex-1 flex-col gap-3">
-                  <h2>種類</h2>
+                <div className="flex min-w-0 flex-1 flex-col gap-3 max-md:basis-full">
+                  <h2>コンテストの種類</h2>
                   <KindPicker value={kind} counts={home.data.kinds} />
-                  <p className="text-[13px] text-ink-muted">
-                    初見を多めに出し（3問中{home.data.freshQuota}問）、残りを解禁中の復習から出します。初見の割合は
-                    <Link to="/profile">プロフィール</Link>で変えられます。
-                  </p>
+                  <Link to="/profile" className="self-start text-[13px]">初見の範囲と問題数を変更</Link>
                 </div>
                 <div className="flex min-w-[220px] flex-col items-start gap-2">
-                  <h2>今回の{home.data.plan.review + home.data.plan.fresh}問</h2>
-                  <p>
-                    <span className="text-[28px] font-black">{home.data.plan.fresh}</span> 初見 ＋{" "}
-                    <span className="text-[28px] font-black">{home.data.plan.review}</span> 復習
-                  </p>
-                  {home.data.plan.review === 0 && home.data.nextUnlockAt && (
-                    <p className="text-ink-muted">次の解禁は {formatJstDate(home.data.nextUnlockAt)}</p>
+                  <h2>今回の出題</h2>
+                  {home.isPlaceholderData ? (
+                    <p role="status">問題数を確認しています…</p>
+                  ) : count > 0 ? (
+                    <p>
+                      初見 <span className="text-[28px] font-black">{home.data.plan.fresh}</span>問 ＋{" "}
+                      復習 <span className="text-[28px] font-black">{home.data.plan.review}</span>問
+                    </p>
+                  ) : (
+                    <p>今は出題できる問題がありません。</p>
                   )}
-                  <Button
-                    size="lg"
-                    onClick={start}
-                    disabled={home.data.plan.review + home.data.plan.fresh === 0 || create.isPending}
-                  >
-                    {home.data.plan.review + home.data.plan.fresh}問を引く
-                  </Button>
+                  {!home.isPlaceholderData && home.data.kinds[kind].review === 0 && home.data.nextUnlockAt && (
+                    <p className="text-ink-muted">次の復習は{formatJstDate(home.data.nextUnlockAt)}から</p>
+                  )}
+                  {(home.isPlaceholderData || count > 0) && (
+                    <Button size="lg" onClick={start} disabled={home.isPlaceholderData || create.isPending}>
+                      {home.isPlaceholderData ? "問題を引く" : `${count}問を引く`}
+                    </Button>
+                  )}
                   {create.isError && !(create.error instanceof ApiError && create.error.code === "session_open") && (
                     <p className="text-danger" role="alert">
                       {create.error.message}
@@ -107,8 +115,8 @@ export function HomePage() {
           </Panel>
 
           <Panel aria-label="統計" className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            <Stat label="現役" value={home.data.stats.active} />
-            <Stat label="復習の解禁中" value={home.data.stats.unlocked} />
+            <Stat label="復習の対象" value={home.data.stats.active} />
+            <Stat label="今すぐ復習できる問題" value={home.data.stats.unlocked} />
             <Stat label="卒業" value={home.data.stats.graduated} />
             <Stat label="初見の候補" value={home.data.stats.freshCandidates} />
           </Panel>

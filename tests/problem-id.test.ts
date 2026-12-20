@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { guessProblemIndex, parseProblemInput, problemUrl } from "../src/lib/problem-id";
+import { contestQuery, guessProblemIndex, parseProblemInput, problemUrl } from "../src/lib/problem-id";
 
 describe("parseProblemInput", () => {
   it.each([
@@ -21,6 +21,7 @@ describe("parseProblemInput", () => {
     "https://atcoder.jp/contests/abc306/tasks/abc306_d",
     "https://atcoder.jp/contests/abc306/tasks/abc306_d?lang=en",
     "https://atcoder.jp/contests/abc306/tasks/abc306_d#editorial",
+    "HTTPS://ATCODER.JP/CONTESTS/abc306/TASKS/abc306_d",
   ])("問題（URL）: %s", (input) => {
     expect(parseProblemInput(input)).toEqual({
       type: "problem",
@@ -45,6 +46,24 @@ describe("parseProblemInput", () => {
       contestId: null,
       problemId: "typical90_a",
     });
+  });
+
+  it.each([
+    ["ABC216 F", "abc216_f"],
+    ["  aBc216　f  ", "abc216_f"],
+    ["abc216f", "abc216_f"],
+    ["ABC216-F", "abc216_f"],
+    ["ABC216_F", "abc216_f"],
+    ["arc058A", "arc058_a"],
+    ["AGC028 F2", "agc028_f2"],
+    ["ABC306Ex", "abc306_ex"],
+    ["dp A", "dp_a"],
+  ])("問題の略記 %s を %s として検索する", (input, problemId) => {
+    expect(parseProblemInput(input)).toEqual({ type: "problem", contestId: null, problemId });
+  });
+
+  it("数字と英字が続く他のコンテスト ID を問題と誤認しない", () => {
+    expect(parseProblemInput("APG4b")).toEqual({ type: "contest", contestId: "apg4b" });
   });
 
   it("URL の ID は大文字小文字をそのまま残す（APG4b など大文字を含むコンテストがある）", () => {
@@ -72,6 +91,7 @@ describe("parseProblemInput", () => {
     "https://atcoder.jp/contests/",
     "https://atcoder.jp/users/someone",
     "https://atcoder.jp/contests/abc306/tasks/",
+    "https://atcoder.jp/contests/abc306/TASKS/",
     "abc 306",
     "abc306;drop",
     "https://atcoder.jp.evil.example/contests/abc306",
@@ -89,6 +109,17 @@ describe("guessProblemIndex（未同期の問題を手入力で登録すると�
     ["nounderscore", "NOUNDERSCORE"],
   ])("%s → %s", (id, index) => {
     expect(guessProblemIndex(id)).toBe(index);
+  });
+});
+
+describe("問題表からコンテスト全体を検索する", () => {
+  it.each(["ABC216", "ARC058", "AGC028", "dp", "APG4b"])("検索欄に表示名をそのまま入れる（%s）", (label) => {
+    expect(contestQuery(label)).toBe(label);
+    expect(parseProblemInput(contestQuery(label))).toEqual({ type: "contest", contestId: label.toLowerCase() });
+  });
+
+  it("問題 ID と解釈されるコンテストでも全問を開く", () => {
+    expect(parseProblemInput(contestQuery("chokudai_S001"))).toEqual({ type: "contest", contestId: "chokudai_S001" });
   });
 });
 

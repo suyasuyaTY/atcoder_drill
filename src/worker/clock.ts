@@ -13,8 +13,9 @@ export async function clockOffsetDays(env: Env): Promise<number> {
   return parseClockOffsetDays(await getMeta(env.DB, "debug_clock_offset_days"));
 }
 
-export async function now(env: Env): Promise<Date> {
+/** 認証期限と Google の検証は、学習用の時計に影響されない。 */
+export async function now(env: Env, purpose: "study" | "auth" = "study"): Promise<Date> {
   const real = new Date();
-  if (!isDebug(env)) return real;
+  if (purpose === "auth" || !isDebug(env)) return real;
   return applyClockOffset(real, await clockOffsetDays(env));
 }

@@ -28,6 +28,12 @@ export function formatJstDateTime(d: DateLike): string {
   return `${formatJstDate(d)} ${j.getUTCHours()}:${mm}`;
 }
 
+/** 年をまたぐ書き出し日時や再試行の期限を秒まで表示する。 */
+export function formatJstTimestamp(d: DateLike): string {
+  const j = jst(d);
+  return `${j.getUTCFullYear()}/${formatJstDateTime(d)}:${String(j.getUTCSeconds()).padStart(2, "0")}`;
+}
+
 /** 「あと N日」の N。経過時間で数え、日単位で切り上げる。過ぎていたら 0 */
 export function daysUntil(target: DateLike, now: Date): number {
   return Math.max(0, Math.ceil((toDate(target).getTime() - now.getTime()) / DAY_MS));

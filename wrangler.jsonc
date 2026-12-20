@@ -13,8 +13,8 @@
 		"run_worker_first": ["/api/*"]
 	},
 
-	// Phase A（トークン認証）の間は true。Access に切り替えたら両方 false（docs/CLOUDFLARE.md §4）
-	"workers_dev": true,
+	"routes": [{ "pattern": "drill.suyasuyaty.com", "custom_domain": true }],
+	"workers_dev": false,
 	"preview_urls": false,
 
 	"d1_databases": [
@@ -26,11 +26,11 @@
 		}
 	],
 
-	"vars": {
-		"AUTH_MODE": "token"
-	}
+	"ratelimits": [
+		{ "name": "AUTH_LIMITER", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }
+	],
 
-	// Phase B で追加:
-	// "routes": [{ "pattern": "drill.suyasuyaty.com", "custom_domain": true }],
-	// vars に "ACCESS_TEAM_DOMAIN" と "ACCESS_AUD"
+	"vars": {
+		"AUTH_MODE": "google"
+	}
 }

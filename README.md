@@ -1,44 +1,51 @@
 # AtCoder 復習ドリル
 
-AtCoder の問題を間隔をあけて解き直すための、個人用の復習ドリルです。登録した問題を 30日後・90日後に出し直し、自力で余裕を持って AC できた状態が2回続いたら「卒業」にします。登録していない問題も、プロフィールで選んだ範囲から「初見」として混ぜて出します。
+AtCoder の問題を間隔をあけて解き直すための Web アプリです。1回に最大3問、復習とプロフィールで選んだ範囲の初見問題を混ぜて出題します。
 
-- 申告は自己申告の3段階（WA 解けず / AC 苦戦 / AC 余裕）
-- 1回3問。初見を多めに出し、残りを解禁中の復習から、解禁からの日数が長いものほど出やすく引く
-- 問題表（AtCoder Problems の Table のような一覧）、直近30日のグラフ、取り組みの記録（草）
+- 解いた結果は「WA 解けず」「AC 苦戦」「AC 余裕」「卒業」の4択で自己申告します。
+- 次の復習は習熟度に応じて30日後または90日後です。「AC 余裕」で段階が2に達すると卒業します。
+- 問題表、直近30日のグラフ、年間の取り組み記録で進み具合を確認できます。difficulty は [AtCoder Problems](https://kenkoooo.com/atcoder/) の推定値です。
 
-difficulty は [AtCoder Problems](https://kenkoooo.com/atcoder/) の推定値を使っています。
+## 利用するには
 
-## 構成
+[復習ドリル](https://drill.suyasuyaty.com/)に Google でログインします。初めて使うときは設置者からの招待が必要です。招待リンクは発行から7日間有効で、1人だけが使えます。
 
-React（Vite）の SPA と Hono の JSON API を、1つの Cloudflare Worker から配信します。データは Cloudflare D1 に置きます。問題データは GitHub Actions で週1回同期します。
+自分で運用する場合は[フォーク先のセットアップ](docs/SETUP.md#3-フォーク先で独立して運用する)に沿って独立した環境を用意してください。
 
-| ファイル | 内容 |
-|---|---|
-| [docs/SPEC.md](docs/SPEC.md) | 挙動の仕様（スケジュール、抽選、登録、問題表、DB、API、認証） |
-| [docs/DESIGN.md](docs/DESIGN.md) | 見た目（トークン、コンポーネント、画面ごとの状態） |
-| [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) | インフラの構成、環境変数、デプロイ手順 |
-| [docs/SETUP.md](docs/SETUP.md) | 開発環境のセットアップ |
-| [AGENTS.md](AGENTS.md) | 実装の約束ごと |
+プロフィールから[自分の学習データを移せます](docs/SETUP.md#7-自分の学習データを移す)。書き出しは7日に1回です。取り込み先は空のアカウントに限ります。問題を引いてまだ1問も申告していない場合は、その出題の取り消しに同意すると取り込めます。
 
-## ローカルで動かす
+## ローカルで試す
 
-Node.js 22 以上が要ります。
+Node.js 24 と npm を使う例です。リポジトリのルートで実行します。
 
 ```sh
-npm install
-printf 'AUTH_MODE=none\nDEBUG_TOOLS=1\n' > .dev.vars   # ローカル開発用（コミットしない）
+npm ci
+# .dev.vars が既にある場合は内容を保持する
+test -e .dev.vars || printf 'AUTH_MODE=none\nDEBUG_TOOLS=1\n' > .dev.vars
+npm run cf-typegen
 npm run db:migrate:local
-npm run sync:problems -- --local                        # 問題データを取得してローカルの D1 に入れる
+npm run sync:problems -- --local
 npm run dev
 ```
 
-`/debug` から、時計をずらしたりサンプルデータを入れたりできます（`DEBUG_TOOLS=1` のときだけ）。
+問題の同期にはネット接続が必要です。開発用の `/debug` でサンプルを登録したり、時計を進めたりできます。開発サーバーはローカルだけで使います。
 
-```sh
-npm test            # Vitest（src/lib の純粋関数と src/shared のスキーマ）
-npm run typecheck
-npm run build
-npm run lint
-```
+## 開発資料
 
-デプロイの手順は [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) §7 にあります。
+React と Hono の API を1つの Cloudflare Worker から配信し、D1 に保存します。問題データは Node.js スクリプトで同期します。
+
+| 読みたい内容 | 資料 |
+|---|---|
+| 環境構築・設置者連携・招待・利用者管理 | [セットアップ](docs/SETUP.md) |
+| 学習記録の取り込み・AI での形式変換 | [変換手順](docs/IMPORT.md) · [サンプル JSON](docs/atcoder-drill-sample.json) |
+| 学習ルール・API・実装状況 | [仕様書](docs/SPEC.md) · [進捗](docs/SPEC.md#19-実装順と状況) |
+| 画面とコンポーネント | [デザイン](docs/DESIGN.md) |
+| テーブルの関係・認証の流れ | [ER図](docs/drill-er.html) · [Google ログインと招待](docs/drill-auth.html) |
+| 本番移行・同期・復旧 | [Google ログインの準備](docs/SETUP.md#8-本番用の-google-ログインを準備する) · [Cloudflare の構成と運用](docs/CLOUDFLARE.md) |
+| 変更時のルール | [AGENTS.md](AGENTS.md) |
+
+HTML の図は手元のブラウザで開くと表示を切り替えられます。
+
+## ライセンス
+
+独自のコードと文書は [MIT License](LICENSE) です。[外部由来のコードとデータの扱い](docs/licenses/README.md) も確認してください。

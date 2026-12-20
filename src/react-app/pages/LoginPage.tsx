@@ -1,102 +1,170 @@
-import { useId, useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router";
-import { ApiError, isUnauthorized, useLogin, useMe } from "../api";
-import { Button } from "../components/Button";
+import { useEffect, useRef, useState } from "react";
+import { Navigate, useLocation } from "react-router";
+import { ApiError, isUnauthorized, useJoin, useLogin, useLoginStart, useMe } from "../api";
+import { Button, LinkButton } from "../components/Button";
+import { Page, Panel, PanelSkeleton } from "../components/Layout";
 import { Notice } from "../components/Notice";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Page, Panel } from "../components/Layout";
 import { usePageTitle } from "../hooks/usePageTitle";
 
-/** トークン入力（AUTH_MODE=token で未ログインのとき。SPEC §17） */
-export function LoginPage() {
-  usePageTitle("ログイン");
+interface GoogleIdentity {
+  initialize(options: { client_id: string; nonce: string; callback: (response: { credential: string }) => void }): void;
+  renderButton(parent: HTMLElement, options: { locale: string; size: string; type: string }): void;
+}
+
+let loading: Promise<GoogleIdentity> | undefined;
+
+// Google のスクリプトは未ログインのときだけ読み込む。成功時にはページごと切り替える。
+function loadGoogle() {
+  return loading ??= new Promise<GoogleIdentity>((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    const fail = () => {
+      script.remove();
+      loading = undefined;
+      reject();
+    };
+    script.onload = () => {
+      const google = (window as Window & { google?: { accounts: { id: GoogleIdentity } } }).google;
+      if (google?.accounts.id) resolve(google.accounts.id);
+      else fail();
+    };
+    script.onerror = fail;
+    document.head.append(script);
+  });
+}
+
+function returnPath(state: unknown) {
+  if (typeof state !== "object" || !state || !("from" in state) || typeof state.from !== "string") return "/";
+  if (!/^\/(?![\\/])/.test(state.from)) return "/";
+  const url = new URL(state.from, window.location.origin);
+  return url.origin === window.location.origin && !url.pathname.startsWith("//") && url.pathname !== "/login"
+    ? url.pathname + url.search : "/";
+}
+
+export function LoginPage({ invitation }: { invitation?: string | null }) {
+  const joining = invitation !== undefined;
+  const title = joining ? "復習ドリルへの招待" : "ログイン";
+  usePageTitle(title);
   const me = useMe();
-  const login = useLogin();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const inputId = useId();
-  const [token, setToken] = useState("");
-
-  const state: unknown = location.state;
-  const from =
-    typeof state === "object" && state !== null && "from" in state && typeof state.from === "string"
-      ? state.from
-      : "/";
-
-  // すでに入れる（ログイン済み、または認証なしのローカル開発）
-  if (me.isSuccess) return <Navigate to={from} replace />;
-
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    login.mutate({ token }, { onSuccess: () => navigate(from, { replace: true }) });
-  };
-
-  const otherError = me.isError && !isUnauthorized(me.error) ? me.error : null;
-
-  // AUTH_MODE=access: Cloudflare Access のログインが切れている。読み込み直すと Access のログイン画面に移る
-  if (me.isError && me.error instanceof ApiError && me.error.code === "access_required") {
-    return (
-      <>
-        <LoginHeader />
-        <Page width="profile">
-          <h1>ログイン</h1>
-          <Panel className="flex flex-col gap-3">
-            <p>Cloudflare Access のログインが切れています。ページを読み込み直すと、ログイン画面に移ります。</p>
-            <div>
-              <Button onClick={() => window.location.assign(from)}>読み込み直す</Button>
-            </div>
-          </Panel>
-        </Page>
-      </>
-    );
-  }
+  const destination = returnPath(useLocation().state);
+  const [attempt, setAttempt] = useState(0);
+  if (me.isSuccess && !joining) return <Navigate to={destination} replace />;
 
   return (
     <>
-      <LoginHeader />
+      <header className="flex h-[60px] items-center border-b border-line bg-surface px-4 md:px-10">
+        <span className="text-[17px] font-black">復習ドリル</span>
+      </header>
       <Page width="profile">
-        <h1>ログイン</h1>
-        <Panel>
-          <form className="flex flex-col gap-3" onSubmit={onSubmit}>
-          <Label htmlFor={inputId} className="font-bold">
-            トークン
-          </Label>
-          <Input
-            id={inputId}
-            type="password"
-            autoComplete="current-password"
-            value={token}
-            onChange={(e) => setToken(e.target.value)}
-            required
-          />
-          {login.isError && (
-            <p className="text-danger" role="alert">
-              {login.error.message}
-            </p>
-          )}
-          <div>
-            <Button type="submit" disabled={login.isPending || token === ""}>
-              ログイン
-            </Button>
-          </div>
-          </form>
-        </Panel>
-        {otherError && (
-          <div className="mt-4">
-            <Notice role="alert">{otherError.message}</Notice>
-          </div>
+        <h1>{title}</h1>
+        {me.isSuccess ? (
+          <Panel className="flex flex-col gap-4">
+            <p>すでにログインしています。招待を使わずにホームへ進めます。</p>
+            <p>別のアカウントで登録する場合は、ログアウトしてから招待リンクを開き直してください。</p>
+            <div className="flex flex-wrap gap-3">
+              <LinkButton reloadDocument to="/">ホームへ</LinkButton>
+              <LinkButton reloadDocument variant="outline" to="/profile">プロフィールへ</LinkButton>
+            </div>
+          </Panel>
+        ) : invitation === null ? (
+          <Panel className="flex flex-col items-start gap-4">
+            <Notice role="alert">招待リンクを確認できませんでした。元のリンクを開き直してください。</Notice>
+            <LinkButton reloadDocument variant="outline" to="/login">登録済みの方はログイン</LinkButton>
+          </Panel>
+        ) : me.isPending ? (
+          <PanelSkeleton className="h-40" />
+        ) : !isUnauthorized(me.error) ? (
+          <Panel className="flex flex-col items-start gap-4">
+            <Notice role="alert">{me.error.message}</Notice>
+            <Button onClick={() => void me.refetch()}>再試行</Button>
+          </Panel>
+        ) : (
+          <LoginForm key={attempt} invitation={invitation} destination={destination}
+            retry={() => setAttempt((n) => n + 1)} />
         )}
       </Page>
     </>
   );
 }
 
-/** ログイン画面のヘッダー（ロゴだけ） */
-function LoginHeader() {
+function LoginForm({ invitation, destination, retry }: {
+  invitation?: string; destination: string; retry: () => void;
+}) {
+  const start = useLoginStart();
+  const { login, isPending, error, confirmation } = useLogin(destination, invitation);
+  const join = useJoin();
+  const button = useRef<HTMLDivElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
+
+  useEffect(() => {
+    const flow = start.data;
+    const target = button.current;
+    if (!flow || !target) return;
+    let active = true;
+    loadGoogle().then((id) => {
+      if (!active) return;
+      id.initialize({
+        client_id: flow.clientId,
+        nonce: flow.nonce,
+        callback: ({ credential }) => {
+          if (!active) return;
+          active = false;
+          login(credential);
+        },
+      });
+      id.renderButton(target, { type: "standard", size: "large", locale: "ja" });
+    }).catch(() => {
+      if (active) setUnavailable(true);
+    });
+    return () => {
+      active = false;
+      target.replaceChildren();
+    };
+  }, [start.data, login]);
+
+  const failure = join.error ?? error ?? start.error;
+  if (failure || unavailable) {
+    const invalid = failure instanceof ApiError && failure.code === "invitation_unavailable";
+    return (
+      <Panel className="flex flex-col gap-4">
+        <Notice role="alert">{failure?.message ?? "Google のログインボタンを読み込めませんでした。"}</Notice>
+        {invalid && <p>招待リンクは7日間有効で、使えるのは1回です。新しいリンクが必要な場合は招待した人にご連絡ください。</p>}
+        {join.error && <p>登録済みなら、同じ Google アカウントでログインできます。</p>}
+        <div className="flex flex-wrap gap-3">
+          <Button onClick={retry}>{invitation ? "アカウントを選び直す" : "ログインをやり直す"}</Button>
+          {invitation && <LinkButton reloadDocument variant="outline" to="/login">ログインへ</LinkButton>}
+        </div>
+      </Panel>
+    );
+  }
+  if (start.isPending) return <PanelSkeleton className="h-40" />;
+  if (confirmation) {
+    return (
+      <Panel className="flex flex-col gap-4">
+        <div role="status">
+          <p>登録する Google アカウントをご確認ください。</p>
+          <p className="mt-2 text-base font-bold break-all">{confirmation.email}</p>
+        </div>
+        <p>次回からはこのアカウントでログインできます。</p>
+        <p className="text-ink-muted">5分以内に登録を確定してください。登録後はこの招待リンクを使えません。</p>
+        <div className="flex flex-wrap gap-3">
+          <Button disabled={join.isPending} onClick={() => join.mutate(confirmation.confirmationId)}>
+            {join.isPending ? "登録しています…" : "このアカウントで登録"}
+          </Button>
+          <Button variant="outline" disabled={join.isPending} onClick={retry}>別のアカウントを選ぶ</Button>
+        </div>
+      </Panel>
+    );
+  }
+
   return (
-    <header className="flex h-[60px] items-center border-b border-line bg-surface px-4 md:px-10">
-      <span className="text-[17px] font-black">復習ドリル</span>
-    </header>
+    <Panel className="flex flex-col gap-4">
+      <p>{invitation ? "Google アカウントを選び、次の画面で登録を確定してください。"
+        : "登録した Google アカウントでログインしてください。"}</p>
+      <div ref={button} hidden={isPending} />
+      {isPending && <p role="status">アカウントを確認しています…</p>}
+      <p className="text-ink-muted">{invitation ? "登録済みの場合は、招待を使わずにログインできます。"
+        : "初めての方は招待リンクから登録してください。"}</p>
+    </Panel>
   );
 }

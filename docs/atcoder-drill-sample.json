@@ -1,0 +1,76 @@
+{
+  "format": "atcoder-drill",
+  "version": 1,
+  "exportedAt": "2026-04-02T03:00:00.000Z",
+  "profile": null,
+  "cards": [
+    {
+      "problemId": "abc999_a",
+      "contestId": "abc999",
+      "problemIndex": "A",
+      "kind": "ABC",
+      "title": "Sample A",
+      "difficulty": null,
+      "streak": 0,
+      "nextReviewAt": "2026-01-31T03:00:00.000Z",
+      "graduatedAt": null,
+      "firstGrade": "hard",
+      "origin": "register",
+      "createdAt": "2026-01-01T03:00:00.000Z"
+    },
+    {
+      "problemId": "abc999_b",
+      "contestId": "abc999",
+      "problemIndex": "B",
+      "kind": "ABC",
+      "title": "Sample B",
+      "difficulty": null,
+      "streak": 2,
+      "nextReviewAt": null,
+      "graduatedAt": "2026-04-01T03:00:00.000Z",
+      "firstGrade": "easy",
+      "origin": "register",
+      "createdAt": "2026-01-01T03:00:00.000Z"
+    }
+  ],
+  "sessions": [],
+  "regSessions": [],
+  "attempts": [
+    {
+      "cardRef": 1,
+      "kind": "register",
+      "sessionRef": null,
+      "regSessionRef": null,
+      "attemptedAt": "2026-01-01T03:00:00.000Z",
+      "grade": "hard",
+      "streakBefore": 0,
+      "streakAfter": 0,
+      "nextReviewAt": "2026-01-31T03:00:00.000Z",
+      "note": "境界条件を確認する"
+    },
+    {
+      "cardRef": 2,
+      "kind": "register",
+      "sessionRef": null,
+      "regSessionRef": null,
+      "attemptedAt": "2026-01-01T03:00:00.000Z",
+      "grade": "easy",
+      "streakBefore": 0,
+      "streakAfter": 1,
+      "nextReviewAt": "2026-04-01T03:00:00.000Z",
+      "note": null
+    },
+    {
+      "cardRef": 2,
+      "kind": "review",
+      "sessionRef": null,
+      "regSessionRef": null,
+      "attemptedAt": "2026-04-01T03:00:00.000Z",
+      "grade": "easy",
+      "streakBefore": 1,
+      "streakAfter": 2,
+      "nextReviewAt": null,
+      "note": null
+    }
+  ]
+}

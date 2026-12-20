@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>招待制と Google ログインの設計 | AtCoder 復習ドリル</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f6f7f9;--paper:#fff;--soft:#fafbfc;--ink:#1f2329;--muted:#5e6672;
+  --line:#e3e6ea;--edge:#cdd2d8;--blue:#164f96;--tint:#eaf2fd;
+  --green:#1f6b3e;--alert:#b33a0a;--wire:#5e6672;
+  --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+}
+@media(prefers-color-scheme:dark){
+  :root{--bg:#15181d;--paper:#1c2026;--soft:#232931;--ink:#e6e9ed;--muted:#b0b9c4;
+  --line:#363d46;--edge:#505b69;--blue:#9cc5f7;--tint:#1a2b42;--green:#77d19d;--alert:#f4b37a;--wire:#a3abb5}
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.7 system-ui,sans-serif;color:var(--ink);background:var(--bg);overflow-wrap:anywhere}
+main{max-width:1096px;padding:32px clamp(12px,4vw,44px) 48px;margin:auto}
+h1,h2,h3,p,ul,ol,figure{margin:0}
+h1{font-size:clamp(23px,4vw,32px);letter-spacing:.01em;line-height:1.45;margin:10px 0 5px}
+h2{font-size:19px;line-height:1.5}
+h3{font-size:16px} p+p{margin-top:8px}
+code,.mono{font: .93em/1.45 var(--mono)}
+a{color:var(--blue);text-underline-offset:3px}
+small,.sub,footer{color:var(--muted);font-size:13px}
+.eyebrow,.row,.key,.choice,.tabs,footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.eyebrow{font-size:13px;color:var(--blue);font-weight:650;gap:9px}
+.eyebrow span{font-weight:450;color:var(--muted);border-inline-start:1px solid var(--edge);padding-left:10px}
+.lead{color:var(--muted)}
+.tabs{border-bottom:1px solid var(--edge);margin:18px 0 20px;gap:clamp(14px,4vw,34px)}
+.tabs a{padding:10px 2px;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px;font-weight:600}
+.tabs a[aria-current],.tabs a:hover{color:var(--blue);border-color:currentColor}
+section+section{margin-top:20px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:clamp(14px,3vw,28px)}
+.row{justify-content:space-between}
+.key{font-size:12px;gap:5px 15px;color:var(--muted)}
+.key span{display:inline-flex;gap:6px;align-items:center}
+.key i{width:12px;height:12px;border:1px solid var(--edge);background:var(--soft);border-radius:3px}
+.key .new{background:var(--tint);border-color:var(--blue);color:var(--blue)}
+.key svg{width:27px;height:14px;fill:none;stroke:currentColor;stroke-width:1.4}
+.map{--gap:clamp(48px,6vw,70px);display:grid;grid-template-columns:minmax(0,1fr) var(--gap) minmax(0,1fr) var(--gap) minmax(0,1fr);grid-template-rows:auto 48px auto;align-items:start;margin:22px 0 0}
+.entity{border:1px solid var(--edge);border-radius:10px;overflow:hidden;background:var(--paper);align-self:stretch}
+.entity.new{border-color:var(--blue)}
+.entity h3{padding:10px 14px 9px;background:var(--soft);font:600 16px/1.4 var(--mono);border-bottom:1px solid var(--line)}
+.entity h3 span{display:block;font:500 12px/1.6 system-ui,sans-serif}
+.new h3{background:var(--tint);color:var(--blue)}
+.fields{padding:9px 14px 10px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:baseline;font:13px/1.58 var(--mono)}
+.fields b{font:600 11px/1.4 var(--mono);color:var(--blue)}
+.fields span{white-space:nowrap}
+.entity p{font-size:13px;color:var(--muted);padding:2px 14px 12px}
+.wire{display:flex;align-items:center;justify-content:center;align-self:stretch;color:var(--wire)}
+.wire svg{width:100%;height:18px;display:block;stroke:currentColor;fill:none;stroke-width:1.5}
+.wire.v svg{height:48px;width:18px}
+.small-link{display:none}
+.study{position:relative;margin:40px 0 16px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;text-align:center}
+.study:before{content:"";position:absolute;left:50%;bottom:100%;height:40px;border-left:1.5px solid var(--wire)}
+.study:after{content:"";position:absolute;left:calc(10% - 3px);right:calc(10% - 3px);bottom:calc(100% + 19px);border-top:1.5px solid var(--wire)}
+.study div{position:relative;padding:9px 2px;font-size:12px;background:var(--soft);border:1px solid var(--edge);border-radius:8px}
+.study div:before{content:"";position:absolute;left:50%;bottom:100%;height:20px;border-left:1.5px solid var(--wire)}
+.study code{display:block;font-weight:600;font-size:13px}
+figcaption{color:var(--muted);font-size:13px}
+.notes{margin-top:18px;padding-top:16px;border-top:1px solid var(--line);font-size:14px}
+.notes p{margin-top:6px}
+details{background:var(--paper);border:1px solid var(--line);border-radius:10px;margin-top:12px;padding:0 20px}
+summary{cursor:pointer;font-weight:600;padding:14px 0}
+details[open]{padding-bottom:18px}
+details p,li,td,th{font-size:14px}
+ul,ol{padding-inline-start:1.4em}
+li+li{margin-top:6px}
+table{width:100%;border-collapse:collapse;text-align:left}
+th,td{padding:10px 12px 10px 0;vertical-align:top;border-top:1px solid var(--line)}
+th{font-weight:600;width:24%}
+.choice{margin:18px 0 20px;gap:7px}
+button{border-radius:8px;border:1px solid var(--edge);background:var(--paper);color:var(--ink);font:inherit;font-size:14px;cursor:pointer;min-height:44px;padding:7px 14px}
+button:hover,button[aria-pressed=true]{border-color:var(--blue);color:var(--blue)}
+button[aria-pressed=true]{background:var(--tint);font-weight:650}
+.journey{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px;padding:0;list-style:none;counter-reset:step}
+.journey li{position:relative;margin:0;background:var(--soft);border:1px solid var(--edge);border-radius:10px;padding:16px;counter-increment:step}
+.journey li+li:before{content:"→";position:absolute;right:100%;width:28px;top:calc(50% - 15px);font-size:18px;text-align:center;color:var(--muted)}
+.journey small{color:var(--blue);font-weight:600}
+.journey small:before{content:"0" counter(step) "  /  ";font-family:var(--mono)}
+.journey b{display:block;margin:7px 0}
+.journey p{font-size:13px;color:var(--muted)}
+.outcome{margin-top:16px;border-radius:8px;background:var(--tint);color:var(--blue);padding:14px 16px;font-size:14px}
+.outcome strong{margin-right:10px}
+.scenario+.scenario{margin-top:16px}
+.scenario:before{content:attr(data-case);display:block;font-weight:600;margin:0 0 10px}.choice:not([hidden]) + div .scenario:before{display:none}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:18px}
+.split article{border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.split h3{padding:12px 18px;background:var(--tint);color:var(--blue)}
+.split ul{padding:16px 20px 18px 36px}
+.split article+article h3{background:var(--soft);color:var(--ink)}
+.steps{margin-top:14px}
+.steps li::marker{font-weight:bold;color:var(--blue)}
+.steps li+li{margin-top:12px}
+footer{margin-top:22px;justify-content:space-between}
+@media(max-width:900px){
+  .fields{padding-inline:9px;gap:3px 6px;font-size:12px}.entity h3{padding-inline:9px;font-size:14px}.entity p{padding-inline:9px}
+  .journey{grid-template-columns:1fr;gap:22px}.journey li+li:before{content:"↓";left:14px;top:-27px}
+  .journey b{display:inline;margin-left:14px}.journey p{margin-top:5px}
+}
+@media(max-width:760px){
+  .map{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto;gap:12px;margin-top:14px}
+  .wire,.study:before,.study:after,.study div:before{display:none}
+  .small-link{display:block;font-size:12px;color:var(--blue);padding:0 9px 10px}
+  .study{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+  .split{grid-template-columns:1fr;gap:12px}
+  .tabs{font-size:14px;gap:15px}
+  .key .symbol{display:none}
+  tr,td,th{display:block;width:100%}td{border:0;padding:4px 0 10px}th{padding:10px 0 0}
+  .example thead{display:none}.example tr{border-top:1px solid var(--line);padding:6px 0}.example td{display:grid;grid-template-columns:42% 1fr;padding:2px 0;font-size:13px}.example td:before{color:var(--muted)}.example td:nth-child(1):before{content:"利用者"}.example td:nth-child(2):before{content:"sub"}.example td:nth-child(3):before{content:"invitation_id"}.example td:nth-child(4):before{content:"アクセス先"}
+  button{font-size:13px;padding:7px 10px}
+}
+@media(max-width:510px){
+  main{padding-top:20px}.lead{font-size:14px}.tabs{font-size:13px;gap:0;justify-content:space-between}.tabs a{padding-inline:0}
+  .map{grid-template-columns:1fr}.fields{padding-inline:14px;gap:2px 14px;font-size:13px}
+  .entity h3{display:flex;align-items:baseline;justify-content:space-between;gap:4px;flex-wrap:wrap}
+  .study code{font-size:12px}.eyebrow{font-size:12px}.row{gap:10px}.journey li{padding:12px}
+  details{padding-inline:14px}
+}
+@media print{
+  body{background:var(--paper)}main{padding:0}.tabs,.choice,footer{display:none}
+  section[hidden],.scenario[hidden],details>*{display:block!important}
+  section+section{break-before:page}.scenario,.entity,details{break-inside:avoid}
+  .scenario{margin-top:14px}.scenario:before{display:block!important}.journey{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .journey li+li:before{display:none}
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="eyebrow">
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="2" width="8" height="6" rx="1.5"/><path d="M12 8v4H5v4m7-4h7v4"/><rect x="1.5" y="16" width="7" height="6" rx="1.5"/><rect x="15.5" y="16" width="7" height="6" rx="1.5"/></svg>
+    AtCoder 復習ドリル <span>認証・登録・利用者管理</span>
+  </div>
+  <h1>招待制と Google ログイン</h1>
+  <p class="lead">設置者連携・招待・利用者管理は <a href="SETUP.md">専用コマンド</a> で行います。本番での操作は <a href="CLOUDFLARE.md">Cloudflare の運用手順</a>、認証の仕様は <a href="SPEC.md">SPEC §17</a> を参照してください。</p>
+</header>
+<nav class="tabs" aria-label="認証の目次">
+  <a href="#database">DB設計</a><a href="#registration">登録とログイン</a><a href="#setup">移行とフォーク</a>
+</nav>
+<section id="database" aria-labelledby="db-title">
+<div class="panel">
+  <div class="row">
+    <h2 id="db-title">Google アカウントと学習記録の関係</h2>
+    <div class="key"><span><i class="new"></i>認証用の4表</span><span><i></i>利用者と学習データ</span></div>
+  </div>
+  <p class="sub">Google が発行する本人固有の ID（sub）から、ドリル内の利用者番号（users.id）を引きます。</p>
+  <figure>
+    <div class="map">
+      <article class="entity new">
+        <h3>invitations<span>招待リンク</span></h3>
+        <div class="fields"><b>PK</b><span>id</span><b>UQ</b><span>token_hash</span><b></b><span>created_at</span><b></b><span>expires_at</span><b></b><span>revoked_at?</span></div>
+        <div class="small-link">1件につき Google 連携は最大1件</div>
+      </article>
+      <div class="wire" aria-hidden="true"><svg width="100%" height="18"><path d="M0 9H10 M18 9H999 M5 2V16"/><circle cx="14" cy="9" r="4" fill="var(--paper)"/><svg x="100%" overflow="visible"><path d="M-5 2V16"/><circle cx="-14" cy="9" r="4" fill="var(--paper)"/></svg></svg></div>
+      <article class="entity new">
+        <h3>google_accounts<span>Google と利用者の対応</span></h3>
+        <div class="fields"><b>PK FK</b><span>user_id</span><b>UQ</b><span>sub</span><b>FK UQ</b><span>invitation_id?</span><b></b><span>linked_at</span><b></b><span>disabled_at?</span></div>
+        <div class="small-link">利用者1人に最大1件。利用者1だけ招待不要</div>
+      </article>
+      <div class="wire" aria-hidden="true"><svg width="100%" height="18"><path d="M0 9H999M5 2V16M10 2V16"/><svg x="100%" overflow="visible"><path d="M0 2L-10 9L0 16"/><circle cx="-15" cy="9" r="4" fill="var(--paper)"/></svg></svg></div>
+      <article class="entity new">
+        <h3>auth_sessions<span>ログイン中のブラウザ</span></h3>
+        <div class="fields"><b>PK</b><span>token_hash</span><b>FK</b><span>user_id</span><b>UQ</b><span>context_id</span><b></b><span>created_at</span><b></b><span>expires_at</span></div>
+        <div class="small-link">Google 連携1件に対して0件以上</div>
+      </article>
+      <div class="wire v" aria-hidden="true"><svg viewBox="0 0 18 48"><path d="M9 0V48M2 5H16M2 48L9 38L16 48"/><circle cx="9" cy="14" r="4" fill="var(--paper)"/><circle cx="9" cy="33" r="4" fill="var(--paper)"/></svg></div>
+      <div class="wire" aria-hidden="true"></div>
+      <div class="wire v" aria-hidden="true"><svg viewBox="0 0 18 48"><path d="M9 0V48M2 5H16M2 38H16M2 43H16"/><circle cx="9" cy="14" r="4" fill="var(--paper)"/></svg></div>
+      <div class="wire" aria-hidden="true"></div><div class="wire" aria-hidden="true"></div>
+      <article class="entity new">
+        <h3>auth_flows<span>認証・登録の一時情報</span></h3>
+        <div class="fields"><b>PK</b><span>flow_hash</span><b></b><span>nonce_hash?</span><b>FK</b><span>invitation_id?</span><b></b><span>google_sub?</span><b></b><span>expires_at</span></div>
+        <div class="small-link">各手続きが参照する招待は0〜1件</div>
+      </article>
+      <div class="wire" aria-hidden="true"></div>
+      <article class="entity">
+        <h3>users<span>利用者</span></h3>
+        <div class="fields"><b>PK</b><span>id</span></div>
+        <p>あなたは既存の 1 番。招待された人には登録確定時に新しい番号を発行します。</p>
+        <div class="small-link">下の学習記録はどれも1人に0件以上</div>
+      </article>
+      <div class="wire" aria-hidden="true"><svg width="100%" height="18"><path d="M0 9H999M5 2V16M10 2V16"/><svg x="100%" overflow="visible"><path d="M-5 2V16"/><circle cx="-14" cy="9" r="4" fill="var(--paper)"/></svg></svg></div>
+      <article class="entity">
+        <h3>profile<span>任意の学習設定・主要列</span></h3>
+        <div class="fields"><b>PK FK</b><span>user_id</span><b></b><span>atcoder_user_id?</span><b></b><span>fresh_targets</span><b></b><span>fresh_quota</span></div>
+        <p>未設定でも初期値で使えます。</p>
+        <div class="small-link">利用者1人に最大1件</div>
+      </article>
+    </div>
+    <div class="study" aria-label="利用者1人にそれぞれ0件以上の学習記録">
+      <div><code>cards</code>復習カード</div><div><code>sessions</code>出題回</div><div><code>session_items</code>出題項目</div><div><code>attempts</code>申告履歴</div><div><code>reg_sessions</code>問題の登録回</div>
+    </div>
+    <div class="key">
+      <span class="symbol"><svg aria-hidden="true"><path d="M0 7H27M17 1V13M23 1V13"/></svg>必ず1件</span>
+      <span class="symbol"><svg aria-hidden="true"><path d="M0 7H10M18 7H27M23 1V13"/><circle cx="14" cy="7" r="4"/></svg>0〜1件</span>
+      <span class="symbol"><svg aria-hidden="true"><path d="M0 7H8M16 7H27M27 1L18 7L27 13"/><circle cx="12" cy="7" r="4"/></svg>0件以上</span>
+      <span>PK 主キー</span><span>FK 外部キー</span><span>UQ 重複不可</span><span>? 空欄可</span>
+    </div>
+    <figcaption class="notes">下段の5表はすべて <code>user_id</code> で利用者に紐づき、各人に0件以上あります。学習記録同士の複合外部キーは維持します。共通の3表と、データ移行を管理する <code>study_transfers</code> は<a href="drill-er.html">全体のER図</a>に掲載しています。</figcaption>
+  </figure>
+</div>
+<details open>
+  <summary>招待1件で登録できるのは1人だけ</summary>
+  <p>例えば、招待 #12 を使って利用者2が登録すると、<code>google_accounts</code> に次の2行が並びます。Google の識別子は説明用の仮名です。</p>
+  <table class="example" style="margin-top:12px"><thead><tr><th>利用者</th><th>sub</th><th>invitation_id</th><th>アクセス先</th></tr></thead>
+  <tbody><tr><td>1 · あなた</td><td>Google A</td><td>NULL</td><td>今までの学習記録</td></tr>
+  <tr><td>2 · 招待した人</td><td>Google B</td><td>12</td><td>本人の新しい記録</td></tr></tbody></table>
+  <p>招待を使ったかどうかはこの対応表だけで判定します。<code>invitation_id</code> の重複を禁止し、NULL を許すのは利用者1だけです。利用停止時もこの行を残し、招待の再使用を防ぎます。</p>
+</details>
+<details>
+  <summary>カラムの型・制約と登録を同時に確定する方法</summary>
+  <p>利用者番号・招待番号は INTEGER、ほかは TEXT。日時は UTC の ISO 文字列で保存し、図で「?」のない列はすべて NOT NULL とします。</p>
+  <table>
+    <tr><th><code>invitations</code></th><td>id は自動採番。token_hash は32バイトの乱数から作った招待トークンの SHA-256。重複を禁止し、生の値を保存しません。期限は発行から7日です。</td></tr>
+    <tr><th><code>google_accounts</code></th><td>user_id → users.id、invitation_id → invitations.id。sub は大文字小文字を区別する文字列。user_id が 1 のときだけ invitation_id が NULL となるよう CHECK 制約を置きます。メールアドレスも AtCoder ID も照合に使いません。<a href="https://developers.google.com/identity/openid-connect/openid-connect">Google の sub の仕様</a></td></tr>
+    <tr><th><code>auth_flows</code></th><td>invitation_id → invitations.id。一時 Cookie をハッシュ化した flow_hash で検索。認証前は nonce_hash だけを持ち、確認待ちでは nonce_hash を空にして検証済みの google_sub と invitation_id を両方持つよう CHECK で区別します。どちらも5分で失効。複数人が同じ招待で確認待ちになることは許します。</td></tr>
+    <tr><th><code>auth_sessions</code></th><td>user_id → google_accounts.user_id。ブラウザごとに新しい乱数の Cookie を発行し、ハッシュだけを保存。context_id は古いタブからの書き込みを検出する別の乱数です。user_id と expires_at にそれぞれ索引を付けます。</td></tr>
+  </table>
+  <h3>同時に「登録する」を押したら</h3>
+  <ol class="steps">
+    <li>Worker は1回の <code>DB.batch()</code> で以下を処理します。まず、確認用 Cookie に対応する確認待ちと招待の期限、取消、招待番号や sub の使用状態を再検査し、無効な確認待ちを削除します。</li>
+    <li>確認待ちが有効な場合だけ、利用者を追加し、直前に採番した利用者番号で Google 連携とログインを作ります。最後に確認待ちを削除します。</li>
+    <li>招待番号と sub の重複は UNIQUE 制約でも防ぎます。書き込みに失敗したら利用者の追加も含めて取り消し、成功時だけログイン Cookie を返します。<a href="https://developers.cloudflare.com/d1/worker-api/d1-database/#batch">D1 の一括処理</a> · <a href="https://www.sqlite.org/lang_createtable.html">SQLite の制約</a></li>
+  </ol>
+</details>
+</section>
+
+<section id="registration" aria-labelledby="reg-title">
+<div class="panel">
+  <h2 id="reg-title">招待が必要なのは初回だけ</h2>
+  <p class="sub">ケースを選ぶと、利用者の操作と Worker が保存する内容が変わります。これは説明用の図で、実際の通信は行いません。</p>
+  <div class="choice" role="group" aria-label="登録のケース" hidden></div>
+  <div aria-live="polite">
+    <article class="scenario" data-case="初めての登録">
+      <ol class="journey">
+        <li><small>あなた</small><b>招待を送る</b><p>管理用コマンドで1人分のリンクを発行し、個別のメッセージで送ります。</p></li>
+        <li><small>招待された人</small><b>Google を選ぶ</b><p>リンクを開き、今後も使う Google アカウントでログインします。</p></li>
+        <li><small>Worker</small><b>招待と本人を確認</b><p>Google の ID トークン を検証し、招待が有効なら登録確認画面を出します。</p></li>
+        <li><small>招待された人</small><b>登録を確定</b><p>選んだアカウントを確認して「このアカウントで登録」を押すと、ホームが開きます。</p></li>
+      </ol>
+      <div class="outcome"><strong>新しい利用者を1人作成</strong>Google 連携とログインを一緒に保存します。プロフィールは設定を保存するまで空のままです。</div>
+    </article>
+    <article class="scenario" data-case="別の端末">
+      <ol class="journey">
+        <li><small>利用者</small><b>ホームを開く</b><p>スマホや新しい PC から普段の URL を開きます。招待リンクを探す必要はありません。</p></li>
+        <li><small>利用者</small><b>同じ Google を選ぶ</b><p>初回に選んだアカウントでログインします。</p></li>
+        <li><small>Worker</small><b>利用者番号を探す</b><p>検証した sub に対応する有効な Google 連携を見つけます。</p></li>
+        <li><small>ドリル</small><b>続きから再開</b><p>開いたままの3問、これまでの申告やメモを同じ利用者番号で読みます。</p></li>
+      </ol>
+      <div class="outcome"><strong>ログインを1件追加</strong>ほかの端末のログインは保ちます。登録済みの人が別の招待リンクを開いても、新しい招待は消費しません。</div>
+    </article>
+    <article class="scenario" data-case="招待なし">
+      <ol class="journey">
+        <li><small>未登録の人</small><b>サイトを開く</b><p>公開 URL を知っていても、画面に自由登録の入口はありません。</p></li>
+        <li><small>未登録の人</small><b>Google でログイン</b><p>本人確認は Google で行えます。</p></li>
+        <li><small>Worker</small><b>利用資格を確認</b><p>この環境には該当する sub がなく、招待もありません。</p></li>
+        <li><small>ドリル</small><b>登録せずに終了</b><p>「初回は招待が必要です」と案内し、別の Google アカウントで再試行できるようにします。</p></li>
+      </ol>
+      <div class="outcome"><strong>利用者もログインも作成しません</strong>個人データは返しません。自分で運用したい人には、公開リポジトリのセットアップ手順を案内します。</div>
+    </article>
+    <article class="scenario" data-case="期限切れ・取消">
+      <ol class="journey">
+        <li><small>あなた</small><b>招待を取り消す</b><p>未使用の招待を番号で取り消せます。発行から7日を過ぎても無効になります。</p></li>
+        <li><small>招待された人</small><b>古いリンクを開く</b><p>登録確認画面を先に開いていた場合も同じ扱いです。</p></li>
+        <li><small>Worker</small><b>確定時に再確認</b><p>未登録の人には「この招待は使えません」と表示します。使用済みの場合も同じです。</p></li>
+        <li><small>あなた</small><b>必要なら再発行</b><p>改めて招待したい場合だけ、新しいリンクを送ります。</p></li>
+      </ol>
+      <div class="outcome"><strong>新規登録なし</strong>招待の取消は登録前だけに効きます。登録後の利用停止は Google 連携を無効にして全端末のログインを削除します。</div>
+    </article>
+    <article class="scenario" data-case="同じ招待を2人が使用">
+      <ol class="journey">
+        <li><small>2人の利用者</small><b>同じリンクを開く</b><p>開くだけでは使用済みになりません。リンクのプレビューでも消費しません。</p></li>
+        <li><small>2人の利用者</small><b>それぞれ本人確認</b><p>別々の Google アカウントで確認待ちの状態になります。</p></li>
+        <li><small>先に確定した人</small><b>登録が完了</b><p>招待番号を Google 連携に記録します。この時点で招待は使用済みです。</p></li>
+        <li><small>後から確定した人</small><b>登録できない</b><p>招待番号が使用済みのため、確認待ちを破棄します。</p></li>
+      </ol>
+      <div class="outcome"><strong>登録できるのは先着1人</strong>リンクを転送された人が先に使える点に注意してください。紛失や誤送信に気づいたら、未使用のうちに取り消します。</div>
+    </article>
+  </div>
+  <div class="notes"><h3>招待リンクを渡すときの注意</h3>
+  <p>相手のメールアドレスを事前に聞かずに済む方式です。ただし、リンクを受け取った人が意図した相手かどうかを Google は判定できません。公開チャンネルへの投稿は避け、1人ずつ送ります。</p></div>
+</div>
+<details open>
+  <summary>ログイン中の端末とアカウントの復旧</summary>
+  <ul>
+    <li>ログインはブラウザごとに30日間固定です。期限が来たら同じ Google で再認証します。ログアウトは対象のログイン行と Cookie を削除します。</li>
+    <li>本人はプロフィールから全端末をログアウトできます。設置者は利用停止・再開・全端末ログアウトを利用者番号で指定します。利用者1の停止はできません。停止を解除してもログインは復活せず、同じ Google で入り直すと以前の学習を続けられます。</li>
+    <li>Google アカウントを失った場合は Google 側の復旧を使います。知人からの連絡や AtCoder ID だけで以前の記録を別アカウントに付け替える機能は設けません。</li>
+    <li>別の Google を使いたい場合、初版では再招待して新しい記録から始めます。すでにログイン中なら、登録前に明示的にログアウトします。</li>
+  </ul>
+</details>
+<details>
+  <summary>画面と API</summary>
+  <p><code>/register</code> は従来どおり問題登録に使います。アカウントの入口は <code>/login</code> と招待専用の <code>/join#…</code> です。</p>
+  <table>
+    <tr><th><code>POST /api/auth/start</code></th><td>Worker が使い捨ての nonce と一時 Cookie を発行し、ハッシュを auth_flows に保存。ブラウザは nonce 付きの Google ボタンを表示します。</td></tr>
+    <tr><th><code>POST /api/auth/google</code></th><td>Google の ID トークンと任意の招待トークンを送信。Worker が署名・発行元・この環境の client ID・期限・nonce を検証し、対応する一時行を一度だけ消費します。既存ならログイン、停止中なら拒否。新規かつ招待が有効なら一時 Cookie を交換し、確認待ちにします。確認用メールはその場の表示だけに使います。<a href="https://developers.google.com/identity/gsi/web/guides/verify-google-id-token">ID トークン検証</a> · <a href="https://developers.google.com/identity/gsi/web/reference/js-reference#nonce">nonce</a></td></tr>
+    <tr><th><code>POST /api/auth/join</code></th><td>confirmationId で選んだ確認待ちの Cookie に対応する招待番号と sub を取得。登録確定時に再検証し、成功時だけ 201。失敗したらホームに入れません。確定後に通信が切れた場合は通常ログインで再開します。</td></tr>
+    <tr><th><code>GET /api/me</code></th><td>既存の応答に contextId を追加します。個人データの変更時は画面の contextId と Cookie のセッションが一致するか確認。利用者番号はサーバーで決定します。</td></tr>
+    <tr><th><code>POST /api/auth/logout-all</code></th><td>本人の全ログインを削除します。別端末では次の API 通信やタブの再表示時に失効を検知します。</td></tr>
+    <tr><th><code>POST /api/auth/logout</code></th><td>このブラウザのログインを破棄。別タブにも通知し、保護 API の 401 やアカウント切替時には表示・取得中の通信・キャッシュ・入力内容を破棄します。</td></tr>
+  </table>
+</details>
+<details>
+  <summary>トークンとセッションの扱い</summary>
+  <ul>
+    <li>招待トークンは URL の # 以降からメモリに取り出し、外部スクリプトの読込前に履歴の URL から除きます。本文以外では送らず、ログ・ブラウザの永続ストレージに残しません。</li>
+    <li>一時 Cookie とログイン Cookie を分け、それぞれに <code>__Host-</code> 接頭辞、Secure、HttpOnly、SameSite=Lax、Path=/ を指定します。D1 側でも毎回期限と停止状態を確認し、期限切れの一時行とログイン行を定期的に削除します。<a href="https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html">OWASP のセッション管理指針</a></li>
+    <li>ログインを含む変更操作では Origin と JSON 形式を検証し、認証 API に頻度制限を設けます。認証情報を含む応答は no-store。Google の ID トークンは検証後に破棄します。</li>
+    <li>未ログインで呼べる API は start、google、join に限定します。アプリの設定不備は 500、未認証は 401、招待なし・無効・停止中は 403。認証に失敗したときに利用者1へ切り替える経路を残しません。</li>
+  </ul>
+</details>
+</section>
+
+<section id="setup" aria-labelledby="setup-title">
+<div class="panel">
+  <h2 id="setup-title">今の記録をあなたの Google に結び付ける</h2>
+  <p class="sub">設置者は専用の管理コマンドで既存の利用者1と Google アカウントを一度だけ連携します。サイトへの最初の訪問者には利用者1を割り当てません。</p>
+  <ol class="steps">
+    <li><a href="SETUP.md">ローカルで試す</a>場合は開発用の Google クライアントを使います。ローカルの連携は本番には引き継ぎません。</li>
+    <li><a href="CLOUDFLARE.md">本番移行</a>では公開サイト用と初回連携用に別々のクライアントを用意します。両方で同じ Google アカウントを選びます。</li>
+    <li>既存の連携は上書きできません。端末の接続先、ブラウザのメールアドレス、両方に表示された確認番号を照合してから確定します。</li>
+  </ol>
+</div>
+<div class="panel" style="margin-top:16px">
+  <h2>フォーク先は独立した環境</h2>
+  <p class="sub">共有するのは公開コードとマイグレーションです。利用者番号が同じでも、保存先の D1 が違えば別の記録です。</p>
+  <div class="split">
+    <article><h3>あなたの環境</h3><ul><li>drill.suyasuyaty.com</li><li>あなたの Worker、D1、Google クライアント</li><li>利用者1はあなた。招待した人は2以降</li><li>招待の発行・取消はあなたが管理</li></ul></article>
+    <article><h3>フォークした人の環境</h3><ul><li>設置者自身のドメイン</li><li>設置者の Worker、新しい D1、別の Google クライアント</li><li>利用者1は設置者。学習記録は空から開始</li><li>設置者が自分の環境内で招待を管理</li></ul></article>
+  </div>
+  <div class="notes"><h3>フォークした人が設定するもの</h3><p>自分の Cloudflare アカウントで D1 を用意し、<code>wrangler.jsonc</code> のドメイン、Worker 名、DB 名・ID、認証設定を差し替えます。専用の Google クライアントに自分のオリジンを登録し、マイグレーションと問題同期、利用者1の連携を行います。同期用の Actions の認証情報も各自で用意します。</p>
+  <p>招待リンク、ログイン Cookie、学習記録を環境間で共有しません。フォーク先のログインで元の環境にアクセスできるようにはなりません。</p></div>
+</div>
+<details>
+  <summary>招待を開始する前の確認項目</summary>
+  <ul>
+    <li>連携前の利用者1を他人が取得できない。以前のトークンでもログインできない。</li>
+    <li>招待を開いただけ、認証の中断、期限切れ、取消で利用者が増えない。</li>
+    <li>同一招待を別々の Google で同時に使った場合も、同じ Google で別々の招待を同時に使った場合も、作成は1人だけ。</li>
+    <li>複数端末で同じ記録に戻れる。別人に切り替えると前の画面は消え、古いタブから書き込めない。</li>
+    <li>停止した利用者の全端末が以後拒否される。別環境向けの Google ID トークンも拒否される。</li>
+  </ul>
+</details>
+</section>
+<footer><span>仕様 §11・§17・§19 / 認証と利用者管理</span><a href="drill-er.html">全15表のER図を見る →</a></footer>
+</main>
+<script>
+const links = Array.from(document.querySelectorAll('.tabs a'));
+function showPage(){
+  const active = links.find(link => link.hash === location.hash) || links[0];
+  for(const link of links){
+    document.querySelector(link.hash).hidden = link !== active;
+    if(link === active) link.setAttribute('aria-current','page');
+    else link.removeAttribute('aria-current');
+  }
+}
+for(const link of links) link.addEventListener('click',event=>{
+  if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if(location.hash !== link.hash) history.pushState(null,'',link.hash);
+  showPage();
+});
+window.addEventListener('popstate',showPage);
+window.addEventListener('hashchange',showPage);
+showPage();
+const choice = document.querySelector('.choice');
+const scenarios = Array.from(document.querySelectorAll('.scenario'));
+function selectCase(index){
+  scenarios.forEach((item,i)=>{
+    item.hidden = i !== index;
+    choice.children[i].setAttribute('aria-pressed',String(i === index));
+  });
+}
+for(const [index,item] of scenarios.entries()){
+  const button = document.createElement('button');
+  button.type='button';
+  button.textContent=item.dataset.case;
+  button.addEventListener('click',()=>selectCase(index));
+  choice.append(button);
+}
+choice.hidden=false;
+selectCase(0);
+</script>
+</body>
+</html>

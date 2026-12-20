@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { DIFFICULTY_BANDS, difficultyBand, displayDifficulty } from "../src/lib/difficulty";
+import { DIFFICULTY_BANDS, DIFFICULTY_SOURCE, difficultyBand, displayDifficulty } from "../src/lib/difficulty";
+
+it("difficulty の出典には推定値であることを明記する", () => {
+  expect(DIFFICULTY_SOURCE).toBe("AtCoder Problems の推定値");
+});
 
 describe("displayDifficulty", () => {
   it("400 以上はそのまま（整数に丸める）", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { daysSince, daysUntil, formatJstDate, formatJstDateTime } from "../src/lib/format";
+import { daysSince, daysUntil, formatJstDate, formatJstDateTime, formatJstTimestamp } from "../src/lib/format";
 import { DAY_MS } from "../src/lib/scheduler";
 
 describe("JST の表示", () => {
@@ -15,6 +15,10 @@ describe("JST の表示", () => {
 
   it("年をまたぐ", () => {
     expect(formatJstDate("2026-12-31T15:00:00Z")).toBe("1/1");
+  });
+
+  it("書き出し日時は年と秒まで表示する", () => {
+    expect(formatJstTimestamp("2026-12-31T15:05:03.789Z")).toBe("2027/1/1 0:05:03");
   });
 });
 

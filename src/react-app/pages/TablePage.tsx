@@ -10,12 +10,12 @@ import { ProblemTable } from "../components/ProblemTable";
 import { usePageTitle } from "../hooks/usePageTitle";
 
 const LEGEND = [
-  { swatch: "bg-surface", label: "未登録・初見に出る" },
-  { swatch: "bg-cell-off", label: "未登録・出ない" },
-  { swatch: "bg-cell-streak0", label: "streak 0" },
-  { swatch: "bg-cell-streak1", label: "streak 1" },
+  { swatch: "bg-surface", label: "初見の候補" },
+  { swatch: "bg-cell-off", label: "初見の対象外" },
+  { swatch: "bg-cell-streak0", label: "習熟度 0" },
+  { swatch: "bg-cell-streak1", label: "習熟度 1" },
   { swatch: "bg-cell-graduated", label: "卒業" },
-  { swatch: "bg-surface shadow-pool", label: "解禁中" },
+  { swatch: "bg-surface shadow-pool", label: "復習可" },
 ];
 
 /** 問題表（SPEC §9、DESIGN §4）。種類とページは ?kind=&page= に持たせる */
@@ -67,15 +67,15 @@ export function TablePage() {
         <Panel>
           <p className="text-ink-muted">
             {kind === "OTHER"
-              ? "その他のコンテストは、プロフィールで選んだコンテストと、登録した問題があるコンテストだけを表示します。"
-              : "表示するコンテストがありません。問題データを同期してください。"}
+              ? <>ここには、<Link to="/profile">プロフィール</Link>で選んだコンテストや、問題を登録したコンテストが表示されます。</>
+              : "この種類のコンテストはまだありません。"}
           </p>
         </Panel>
       ) : (
         <Panel aria-busy={table.isPlaceholderData}>
           {/* 表はこの囲いの中だけ横にスクロールする（DESIGN §7）。コンテストの列は左に残る */}
           <div className="overflow-x-auto">
-            <ProblemTable kind={kind} columns={table.data.columns} rows={table.data.rows} />
+            <ProblemTable kind={table.data.kind} columns={table.data.columns} rows={table.data.rows} />
           </div>
         </Panel>
       )}
@@ -83,7 +83,7 @@ export function TablePage() {
       {table.data && <Pagination page={page} total={table.data.totalPages} href={(p) => href(kind, p)} />}
 
       <p className="mt-4 text-xs text-ink-muted">
-        difficulty は {DIFFICULTY_SOURCE}です。登録した問題は、プロフィールの設定に関係なく復習に出ます。
+        「AC 余裕」で習熟度が1上がり、2で卒業します。「WA」で0に戻ります。difficulty は {DIFFICULTY_SOURCE}です。
       </p>
     </Page>
   );

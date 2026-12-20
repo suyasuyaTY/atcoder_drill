@@ -5,8 +5,8 @@
 import type { SessionKind } from "../../lib/contest";
 import { buildFreshQuery, type FreshProfile } from "../../lib/eligibility";
 
-export async function countFresh(db: D1Database, profile: FreshProfile, kind: SessionKind): Promise<number> {
-  const q = buildFreshQuery(profile, kind);
+export async function countFresh(db: D1Database, userId: number, profile: FreshProfile, kind: SessionKind): Promise<number> {
+  const q = buildFreshQuery(userId, profile, kind);
   const row = await db
     .prepare(`SELECT count(*) AS n FROM problems p WHERE ${q.where}`)
     .bind(...q.binds)
@@ -17,11 +17,12 @@ export async function countFresh(db: D1Database, profile: FreshProfile, kind: Se
 /** 候補を ID 順に並べたときの offset 番目の問題（抽選は pickDistinct で選んだ offset を渡す） */
 export async function freshAt(
   db: D1Database,
+  userId: number,
   profile: FreshProfile,
   kind: SessionKind,
   offset: number,
 ): Promise<{ id: string } | null> {
-  const q = buildFreshQuery(profile, kind);
+  const q = buildFreshQuery(userId, profile, kind);
   return db
     .prepare(`SELECT p.id FROM problems p WHERE ${q.where} ORDER BY p.id LIMIT 1 OFFSET ?`)
     .bind(...q.binds, offset)

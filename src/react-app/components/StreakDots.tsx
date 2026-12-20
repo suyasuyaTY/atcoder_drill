@@ -1,7 +1,7 @@
 import { GRADUATION_STREAK } from "../../lib/scheduler";
 import { cn } from "@/lib/utils";
 
-/** streak の丸（DESIGN §3 StreakDots）。横に「あと N回の余裕で卒業」 */
+/** streak の丸（DESIGN §3 StreakDots）。横に卒業までの残り回数を表示する。 */
 export function StreakDots({ streak, size = "small" }: { streak: number; size?: "small" | "large" }) {
   const rest = Math.max(0, GRADUATION_STREAK - streak);
   return (
@@ -18,7 +18,7 @@ export function StreakDots({ streak, size = "small" }: { streak: number; size?: 
           />
         ))}
       </span>
-      <span className="text-xs text-ink-muted">{rest === 0 ? "卒業" : `あと ${rest}回の余裕で卒業`}</span>
+      <span className="text-xs text-ink-muted">{rest === 0 ? "卒業" : `あと${rest}回「AC 余裕」で卒業`}</span>
     </span>
   );
 }

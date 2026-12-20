@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { URL } from "node:url";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
 import { SESSION_KINDS, type ContestKind } from "../src/lib/contest";
@@ -60,9 +61,12 @@ describe("isFreshTarget", () => {
 });
 
 describe("buildFreshQuery（isFreshTarget と同じ結果になる）", () => {
-  const migration = readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8");
+  const migrations = new URL("../migrations/", import.meta.url);
   const db = new DatabaseSync(":memory:");
-  db.exec(migration);
+  for (const name of readdirSync(migrations).filter((f) => f.endsWith(".sql")).sort()) {
+    db.exec(readFileSync(new URL(name, migrations), "utf8"));
+  }
+  db.exec("INSERT INTO users (id) VALUES (2)");
 
   const problems: FreshProblem[] = [
     problem("abc306_e", "abc306", "ABC", "E", 1268),
@@ -87,8 +91,8 @@ describe("buildFreshQuery（isFreshTarget と同じ結果になる）", () => {
   for (const p of problems) insert.run(p.id, p.contestId, p.indexNorm, p.indexNorm, p.kind, p.id, p.difficulty, p.difficulty);
   // abc306_f にはカードがある
   db.exec(
-    `INSERT INTO cards (problem_id, contest_id, problem_index, kind, title, streak, next_review_at, first_grade, origin, created_at)
-     VALUES ('abc306_f', 'abc306', 'F', 'ABC', 'x', 0, '2026-11-01T00:00:00Z', 'hard', 'register', '2026-10-01T00:00:00Z')`,
+    `INSERT INTO cards (user_id, problem_id, contest_id, problem_index, kind, title, streak, next_review_at, first_grade, origin, created_at)
+     VALUES (1, 'ABC306_F', 'abc306', 'F', 'ABC', 'x', 0, '2026-11-01T00:00:00Z', 'hard', 'register', '2026-10-01T00:00:00Z')`,
   );
   const carded = new Set(["abc306_f"]);
 
@@ -104,7 +108,7 @@ describe("buildFreshQuery（isFreshTarget と同じ結果になる）", () => {
   for (const [i, prof] of profiles.entries()) {
     for (const kind of SESSION_KINDS) {
       it(`プロフィール ${i} ・ ${kind}`, () => {
-        const q = buildFreshQuery(prof, kind);
+        const q = buildFreshQuery(1, prof, kind);
         const rows = db
           .prepare(`SELECT p.id FROM problems p WHERE ${q.where} ORDER BY p.id`)
           .all(...(q.binds as (string | number | null)[])) as { id: string }[];
@@ -118,8 +122,14 @@ describe("buildFreshQuery（isFreshTarget と同じ結果になる）", () => {
     }
   }
 
+  it("他人が登録した問題も本人にとっては初見", () => {
+    const q = buildFreshQuery(2, DEFAULT_PROFILE, "ABC");
+    const rows = db.prepare(`SELECT p.id FROM problems p WHERE ${q.where}`).all(...(q.binds as (string | number)[]));
+    expect(rows).toContainEqual({ id: "abc306_f" });
+  });
+
   it("値は bind で渡す（WHERE 句に利用者の値を埋め込まない）", () => {
-    const q = buildFreshQuery(profile({ targets: { ABC: ["F"], ARC: [], AGC: [], OTHER: ["'; DROP TABLE problems; --"] } }), "ALL");
+    const q = buildFreshQuery(1, profile({ targets: { ABC: ["F"], ARC: [], AGC: [], OTHER: ["'; DROP TABLE problems; --"] } }), "ALL");
     expect(q.where).not.toContain("DROP");
     expect(() => db.prepare(`SELECT count(*) FROM problems p WHERE ${q.where}`).get(...(q.binds as string[]))).not.toThrow();
   });

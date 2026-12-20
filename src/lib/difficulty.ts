@@ -16,7 +16,7 @@ export const DIFFICULTY_BANDS: readonly { band: DifficultyBand; min: number }[] 
   { band: "red", min: 2800 },
 ];
 
-export const DIFFICULTY_SOURCE = "AtCoder Problems 推定値";
+export const DIFFICULTY_SOURCE = "AtCoder Problems の推定値";
 
 /** 生の difficulty → 表示値。400 未満は 400 / exp((400 - d) / 400) で正の値に寄せる。整数に丸める */
 export function displayDifficulty(raw: number | null): number | null {

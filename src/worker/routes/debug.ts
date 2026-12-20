@@ -5,7 +5,7 @@
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { DAY_MS } from "../../lib/scheduler";
-import { debugClockBody, debugUnlockBody } from "../../shared/schema";
+import { emptyBody, debugClockBody, debugUnlockBody } from "../../shared/schema";
 import { clockOffsetDays, isDebug, now } from "../clock";
 import { apiError } from "../errors";
 import type { AppEnv } from "../types";
@@ -42,7 +42,7 @@ export const debugRoutes = new Hono<AppEnv>()
     return c.json({ clockOffsetDays: next }, 200);
   })
 
-  .post("/clock/reset", async (c) => {
+  .post("/clock/reset", validate("json", emptyBody), async (c) => {
     await setOffset(c.env.DB, 0);
     return c.json({ clockOffsetDays: 0 }, 200);
   })
@@ -53,9 +53,9 @@ export const debugRoutes = new Hono<AppEnv>()
     const t = await now(c.env);
     const r = await c.env.DB.prepare(
       `UPDATE cards SET next_review_at = ?1
-       WHERE graduated_at IS NULL AND (id = CAST(?2 AS INTEGER) OR problem_id = ?2 COLLATE NOCASE)`,
+       WHERE user_id = ?3 AND graduated_at IS NULL AND (id = CAST(?2 AS INTEGER) OR problem_id = ?2 COLLATE NOCASE)`,
     )
-      .bind(t.toISOString(), target)
+      .bind(t.toISOString(), target, c.get("userId"))
       .run();
     if (r.meta.changes === 0) return apiError(c, 404, "not_found", "現役のカードが見つかりません");
     return c.json({ unlocked: r.meta.changes }, 200);
@@ -65,17 +65,20 @@ export const debugRoutes = new Hono<AppEnv>()
    * サンプルデータ（ローカル D1 だけ。DEBUG_TOOLS=1 はローカルにしかない）。
    * カードのない ABC / ARC / AGC の C〜F から選び、解禁中・待機中・卒業を混ぜて入れる
    */
-  .post("/sample", async (c) => {
+  .post("/sample", validate("json", emptyBody), async (c) => {
     const db = c.env.DB;
+    const userId = c.get("userId");
     const t = await now(c.env);
     const { results: problems } = await db
       .prepare(
         `SELECT id, contest_id AS contestId, problem_index AS problemIndex, kind, title, difficulty FROM problems p
          WHERE kind IN ('ABC', 'ARC', 'AGC') AND index_norm IN ('C', 'D', 'E', 'F')
-           AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.problem_id = p.id)
+           AND NOT EXISTS (SELECT 1 FROM cards c WHERE c.user_id = ? AND c.problem_id = p.id COLLATE NOCASE)
+           AND NOT EXISTS (SELECT 1 FROM sessions s JOIN session_items si ON si.user_id = s.user_id AND si.session_id = s.id
+                           WHERE s.user_id = ? AND s.closed_at IS NULL AND si.problem_id = p.id COLLATE NOCASE)
          ORDER BY random() LIMIT ?`,
       )
-      .bind(SAMPLE_SIZE)
+      .bind(userId, userId, SAMPLE_SIZE)
       .all<{ id: string; contestId: string; problemIndex: string; kind: string; title: string; difficulty: number | null }>();
     if (problems.length === 0) {
       return apiError(c, 409, "no_problems", "問題データがありません。先に npm run sync:problems -- --local を実行してください");
@@ -92,18 +95,18 @@ export const debugRoutes = new Hono<AppEnv>()
       const firstGrade = variant === 0 ? "failed" : variant === 2 ? "hard" : "easy";
       const card = db
         .prepare(
-          `INSERT INTO cards (problem_id, contest_id, problem_index, kind, title, difficulty, streak, next_review_at,
+          `INSERT INTO cards (user_id, problem_id, contest_id, problem_index, kind, title, difficulty, streak, next_review_at,
                               graduated_at, first_grade, origin, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'register', ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'register', ?)`,
         )
-        .bind(p.id, p.contestId, p.problemIndex, p.kind, p.title, p.difficulty, streak, next, graduatedAt, firstGrade, created);
+        .bind(userId, p.id, p.contestId, p.problemIndex, p.kind, p.title, p.difficulty, streak, next, graduatedAt, firstGrade, created);
       const attempt = (kind: string, at: string, grade: string, before: number, after: number, nextAt: string | null) =>
         db
           .prepare(
-            `INSERT INTO attempts (card_id, kind, attempted_at, grade, streak_before, streak_after, next_review_at)
-             VALUES ((SELECT id FROM cards WHERE problem_id = ?), ?, ?, ?, ?, ?, ?)`,
+            `INSERT INTO attempts (user_id, card_id, kind, attempted_at, grade, streak_before, streak_after, next_review_at)
+             VALUES (?1, (SELECT id FROM cards WHERE user_id = ?1 AND problem_id = ?2), ?, ?, ?, ?, ?, ?)`,
           )
-          .bind(p.id, kind, at, grade, before, after, nextAt);
+          .bind(userId, p.id, kind, at, grade, before, after, nextAt);
       const registerAfter = firstGrade === "easy" ? 1 : 0;
       const stmts = [card, attempt("register", created, firstGrade, 0, registerAfter, iso(-120 - i + (registerAfter ? 90 : 30)))];
       if (variant === 3) stmts.push(attempt("review", graduatedAt!, "easy", 1, 2, null));

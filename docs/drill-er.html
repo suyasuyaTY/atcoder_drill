@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>復習ドリルのER図</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --background:#fff; --foreground:#1f2329; --muted:#5e6672;
+      --border:#cdd2d8; --selected:#eaf2fd;
+      --owner:#164f96; --rel:#b33a0a; --logical:#1f6b3e;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background:#1c2026; --foreground:#e6e9ed; --muted:#a3abb5;
+        --border:#444c57; --selected:#1a2b42;
+        --owner:#9cc5f7; --rel:#f4b37a; --logical:#77d19d;
+      }
+    }
+    body {margin:0;background:var(--background);color:var(--foreground);font:14px/1.5 system-ui,sans-serif}
+    main {max-width:900px;margin:auto;padding:20px clamp(12px,3vw,32px) 32px}
+    h2 {margin:0;font-size:20px}
+    .text-small {font-size:12px;color:var(--muted)}
+    .nav {display:flex;flex-wrap:wrap;gap:5px}
+    .nav-link {border:1px solid var(--border);border-radius:8px;padding:8px 12px;background:var(--background);color:inherit;font:inherit;cursor:pointer}
+    .nav-link[aria-selected="true"] {background:var(--selected);color:var(--owner);border-color:var(--owner);font-weight:600}
+    .nav-link:hover {border-color:var(--owner)}
+    @media (max-width:420px) {.nav-link {font-size:12px;padding:9px 6px}}
+    #drill-er-v3 .er-header {display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
+    #drill-er-v3 .er-key {display:flex;flex-wrap:wrap;align-items:center;column-gap:16px;row-gap:6px;margin:10px 0;font-size:12px}
+    #drill-er-v3 .er-key span {display:inline-flex;gap:6px;align-items:center}
+    #drill-er-v3 .er-key i {display:inline-block;width:21px;border-top:2px solid var(--owner)}
+    #drill-er-v3 .er-key svg {stroke:currentColor;fill:none;stroke-width:1.45}
+    #drill-er-v3 .er-schema {display:block;width:100%;overflow:visible}
+    #drill-er-v3 .er-schema text {fill:var(--foreground)}
+    #drill-er-v3 .er-schema .mono {font-family:ui-monospace,Consolas,monospace}
+    #drill-er-v3 .er-key b {font-weight:600}
+  </style>
+</head>
+<body>
+<main id="drill-er-v3">
+  <div class="er-header"><h2>復習ドリルのER図</h2><span class="text-small text-muted">D1 · 0007 適用後の主要列</span></div>
+  <div class="nav nav-pills" role="tablist" aria-label="テーブルの関連">
+    <button class="nav-link" type="button" id="drill-people-tab" role="tab" aria-selected="true" aria-controls="drill-people">利用者と学習記録</button>
+    <button class="nav-link" type="button" id="drill-shared-tab" role="tab" aria-selected="false" aria-controls="drill-shared" tabindex="-1">問題データと共通設定</button>
+    <button class="nav-link" type="button" id="drill-auth-tab" role="tab" aria-selected="false" aria-controls="drill-auth" tabindex="-1">認証・招待・データ移行</button>
+  </div>
+  <div class="er-key">
+    <span><svg width="31" height="16" aria-hidden="true"><path d="M1 8H30M20 2V14M26 2V14"/></svg>必ず1件</span>
+    <span><svg width="31" height="16" aria-hidden="true"><path d="M1 8H11M19 8H30M26 2V14"/><circle cx="15" cy="8" r="4"/></svg>0〜1件</span>
+    <span><svg width="31" height="16" aria-hidden="true"><path d="M1 8H8M16 8H30M30 2L20 8L30 14"/><circle cx="12" cy="8" r="4"/></svg>0件以上</span>
+  </div>
+  <div id="drill-people" role="tabpanel" aria-labelledby="drill-people-tab">
+    <svg class="er-schema" role="img" aria-label="利用者ごとにプロフィールは最大1件。カード、出題セッション、出題項目、登録セッション、申告は複数件。出題項目は1つのセッションに属し、カードは任意。申告は1枚のカードに属し、出題・登録セッションは任意。"></svg>
+    <div class="er-key">
+      <span><i></i>利用者の外部キー</span>
+      <span><i style="border-color:var(--rel)"></i>同じ user_id を含む複合外部キー</span>
+    </div>
+    <p class="text-small">同じ利用者のカードは問題 ID の大文字・小文字を区別せず1問1枚です。出題中の未申告の初見問題は、登録画面から登録できません。</p>
+  </div>
+  <div id="drill-shared" role="tabpanel" aria-labelledby="drill-shared-tab" hidden>
+    <svg class="er-schema" role="img" aria-label="コンテストと問題は全員で共有。問題はコンテストID、カードはコンテストIDと問題ID、出題項目は問題IDで照合する。識別子による照合には外部キー制約がない。app_meta は共通設定を持つ独立したテーブル。"></svg>
+    <div class="er-key">
+      <span><i style="border-color:var(--logical);border-top-style:dashed"></i>IDで照合する関連（外部キー制約なし）</span>
+      <span><i style="border-color:var(--rel)"></i>複合外部キー</span>
+    </div>
+  </div>
+  <div id="drill-auth" role="tabpanel" aria-labelledby="drill-auth-tab" hidden>
+    <svg class="er-schema" role="img" aria-label="利用者ごとに Google 連携と移行管理はそれぞれ最大1件。Google 連携には複数のログインが可能。招待は複数の確認手続きで参照でき、確定できるのは1人だけ。"></svg>
+    <p class="text-small">設置者だけは招待を使わずに連携します。登録確認中の手続きは招待を参照し、登録が確定すると Google 連携に招待番号が残ります。<a href="drill-auth.html#registration">登録とログインの流れ</a></p>
+    <p class="text-small">study_transfers は利用者ごとの書き出し回数と取り込みの状態を管理します。ファイル本体は保存しません。</p>
+  </div>
+  <div class="er-key er-cols"><span><b>PK</b>主キー</span><span><b>FK</b>外部キー</span><span><b>?</b>NULL可</span></div>
+  <script>
+  (function(){
+    const root=document.getElementById('drill-er-v3');
+    const tabs=Array.from(root.querySelectorAll('[role="tab"]'));
+    function selectTab(target){
+      for(const tab of tabs){
+        const selected=tab===target;
+        tab.setAttribute('aria-selected',String(selected));
+        tab.tabIndex=selected?0:-1;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden=!selected;
+      }
+    }
+    tabs.forEach((tab,index)=>{
+      tab.addEventListener('click',()=>selectTab(tab));
+      tab.addEventListener('keydown',event=>{
+        const next={ArrowLeft:index-1,ArrowRight:index+1,Home:0,End:tabs.length-1}[event.key];
+        if(next===undefined)return;
+        event.preventDefault();
+        const target=tabs[(next+tabs.length)%tabs.length];
+        selectTab(target);
+        target.focus();
+      });
+    });
+    const names={
+      users:['利用者','PK id'],
+      profile:['プロフィール','PK/FK user_id','atcoder_user_id?','fresh_targets','fresh_quota'],
+      sessions:['出題セッション','PK id','FK user_id','kind','drawn_at','closed_at?'],
+      session_items:['出題項目','PK/FK session_id','PK position','FK user_id','FK card_id?','problem_id'],
+      cards:['復習カード','PK id','FK user_id','problem_id','streak','next_review_at?'],
+      reg_sessions:['登録セッション','PK id','FK user_id','started_at','closed_at?'],
+      attempts:['申告履歴','PK id','FK user_id','FK card_id','FK session_id?','FK reg_session_id?','grade','attempted_at'],
+      contests:['コンテスト','PK id','title','kind'],
+      problems:['問題マスタ','PK id','contest_id','title','difficulty_disp?'],
+      app_meta:['共通設定・同期日時','PK key','value'],
+      google_accounts:['Google 連携','PK/FK user_id','sub','FK invitation_id?','linked_at','disabled_at?'],
+      auth_sessions:['ログイン','PK token_hash','FK user_id','context_id','expires_at'],
+      invitations:['招待','PK id','token_hash','expires_at','revoked_at?'],
+      auth_flows:['認証手続き','PK flow_hash','nonce_hash?','FK invitation_id?','google_sub?','expires_at'],
+      study_transfers:['データ移行','PK/FK user_id','exported_at?','export_count','importing']
+    };
+    function draw(svg){
+      const shared=svg.parentElement.id==='drill-shared';
+      const W=Math.floor(svg.getBoundingClientRect().width);
+      if(!W)return;
+      svg.replaceChildren();
+      const ns='http://www.w3.org/2000/svg';
+      const small=W<580,mini=W<435;
+      const fg='var(--foreground)',bg='var(--background)';
+      const blue='var(--owner)',orange='var(--rel)',green='var(--logical)';
+      const width=shared?Math.floor((W-(mini?44:68))/2):Math.floor((W-(mini?84:small?112:150))/3);
+      const left=shared?3:mini?16:small?20:24;
+      const mid=(W-width)/2,right=W-width-left;
+      const cols=shared?W>=382:!small;
+      root.querySelector('.er-cols').style.display=cols?'flex':'none';
+      const compact=width<122;
+      const fs=width<161?11:12;
+      const row=width<161?18:20;
+      const top=cols?49:compact?77:56;
+      function elem(tag,attrs,parent=svg,txt){
+        const el=document.createElementNS(ns,tag);
+        for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+        if(txt!==undefined)el.textContent=txt;
+        parent.append(el);return el;
+      }
+      const paths=elem('g',{'stroke-width':mini?1.25:1.55,fill:'none','stroke-linejoin':'round'});
+      const tables=elem('g',{});
+      function box(id,x,y,color,fields=names[id].slice(1)){
+        const w=width,h=top+(cols?fields.length*row+10:0),cx=x+w/2;
+        const g=elem('g',{},tables);
+        const shade=CSS.supports('color','color-mix(in srgb, black, white)')
+          ? 'color-mix(in srgb,'+color+' 12%,'+bg+')' : 'var(--selected)';
+        elem('rect',{x,y,width:w,height:h,rx:7,fill:cols?bg:shade},g);
+        if(cols){
+          elem('path',{d:'M'+x+' '+(y+top)+'v-'+(top-7)+'q0 -7 7 -7h'+(w-14)+'q7 0 7 7v'+(top-7)+'Z',fill:shade},g);
+          elem('path',{d:'M'+x+' '+(y+top)+'h'+w,stroke:'color-mix(in srgb,'+color+' 34%,'+bg+')'},g);
+        }
+        elem('rect',{x,y,width:w,height:h,rx:7,fill:'none',stroke:color,'stroke-opacity':0.65,'stroke-width':1.2},g);
+        const labels=compact&&id.length>10&&id.includes('_')?id.split('_').map((s,i)=>i?s:s+'_'):[id];
+        const jp=compact?({sessions:'出題回',reg_sessions:'登録回',profile:'設定',cards:'カード',session_items:'出題項目',attempts:'申告履歴'}[id]||names[id][0]):names[id][0];
+        const base=compact?y+(labels.length===1?31:21):y+(cols?20:23);
+        labels.forEach((label,i)=>elem('text',{x:cx,y:base+i*15,'font-size':compact?(w<78?10:11):w<155?12:14,'font-weight':600,'text-anchor':'middle',class:'mono'},g,label));
+        elem('text',{x:cx,y:base+16*labels.length+2,'font-size':compact?11:12,'text-anchor':'middle'},g,jp);
+        if(cols)fields.forEach((line,i)=>{
+          const parts=line.split(' '),label=parts.pop(),key=parts[0],cy=y+top+row*(i+1);
+          const offset=w<153?33:w<170?37:49;
+          if(key)elem('text',{x:x+6,y:cy,'font-size':w<153?10:11,'font-weight':600,style:'fill:'+(label==='user_id'?blue:color)},g,key);
+          const start=key==='PK/FK'?x+Math.max(48,offset):x+offset;
+          elem('text',{x:start,y:cy,'font-size':fs,class:'mono'},g,label);
+        });
+        return {x,y,r:x+w,b:y+h,c:cx,m:y+h/2,h};
+      }
+      function end(a,b,type,color){
+        const angle=Math.atan2(b[1]-a[1],b[0]-a[0])*180/Math.PI;
+        const scale=mini&&!shared ? 0.64 : small&&!shared ? 0.82 : 1;
+        const g=elem('g',{transform:'translate('+a+') rotate('+angle+') scale('+scale+')',stroke:color},paths);
+        elem('path',{d:type==='many'?'M0 -6L10 0L0 6':type==='one'?'M5 -6V6M10 -6V6':'M5 -6V6'},g);
+        if(type!=='one')elem('circle',{cx:15,cy:0,r:3.7,fill:bg},g);
+      }
+      function link(points,color,from='one',to='many'){
+        elem('polyline',{points:points.join(' '),stroke:color,'stroke-dasharray':color===green?'5 4':'none'},paths);
+        end(points[0],points[1],from,color);
+        end(points.at(-1),points.at(-2),to,color);
+      }
+      let H;
+      if(svg.parentElement.id==='drill-auth'){
+        const u=box('users',left,4,blue);
+        const g=box('google_accounts',mid,4,blue);
+        const s=box('auth_sessions',right,4,orange);
+        const y=g.b+52;
+        const t=box('study_transfers',left,y,blue);
+        const v=box('invitations',mid,y,orange);
+        const f=box('auth_flows',right,y,orange);
+        link([[u.r,u.m],[g.x,u.m]],blue,'one','opt');
+        link([[u.c,u.b],[t.c,t.y]],blue,'one','opt');
+        link([[g.r,s.m],[s.x,s.m]],blue);
+        link([[v.c,v.y],[g.c,g.b]],orange,'opt','opt');
+        link([[v.r,v.m],[f.x,v.m]],orange,'opt');
+        H=Math.max(t.b,v.b,f.b)+5;
+      }else if(!shared){
+        const s=box('sessions',left,4,orange);
+        const i=box('session_items',mid,4,orange);
+        const c=box('cards',right,4,orange);
+        const u=box('users',mid,i.b+58,blue);
+        const p=box('profile',left,u.y+19,blue);
+        const r=box('reg_sessions',right,p.y,orange);
+        const a=box('attempts',mid,Math.max(u.b+58,r.b-26),orange);
+        const branch=mini?9:16;
+        const up=u.y+5,low=u.b-17;
+        link([[s.r,s.m],[i.x,i.m]],orange);
+        link([[c.x,c.m],[i.r,i.m]],orange,'opt');
+        link([[u.c,u.y],[i.c,i.b]],blue);
+        link([[u.x,up],[s.c,up],[s.c,s.b]],blue);
+        link([[u.r,up],[c.c,up],[c.c,c.b]],blue);
+        link([[u.x,low],[p.r,low]],blue,'one','opt');
+        link([[u.r,low],[r.x,low]],blue);
+        link([[u.c,u.b],[a.c,a.y]],blue);
+        const regY=Math.max(r.b+28,a.y+18);
+        link([[r.c,r.b],[r.c,regY],[a.r,regY]],orange,'opt');
+        const side=a.b-(cols?36:20);
+        link([[s.x+branch,s.b],[s.x+branch,s.b+26],[2,s.b+26],[2,side],[a.x,side]],orange,'opt');
+        link([[c.r-branch,c.b],[c.r-branch,c.b+26],[W-2,c.b+26],[W-2,side],[a.r,side]],orange);
+        H=a.b+5;
+      }else{
+        const ct=box('contests',left,4,green);
+        const pr=box('problems',right,4,green);
+        const ca=box('cards',left,pr.b+87,orange,['PK id','FK user_id','problem_id','contest_id']);
+        const si=box('session_items',right,ca.y,orange);
+        const join=pr.b+44;
+        link([[ct.r,ct.m],[pr.x,ct.m]],green);
+        link([[ct.c-14,ct.b],[ca.c-14,ca.y]],green,'opt');
+        link([[pr.c+20,pr.b],[si.c+20,si.y]],green,'opt');
+        link([[pr.c-24,pr.b],[pr.c-24,join],[ca.c+25,join],[ca.c+25,ca.y]],green,'opt');
+        link([[ca.r,ca.m],[si.x,ca.m]],orange,'opt');
+        const divider=si.b+26;
+        elem('line',{x1:3,y1:divider,x2:W-3,y2:divider,stroke:'var(--border)'});
+        const meta=box('app_meta',mid,divider+24,fg);
+        H=meta.b+5;
+      }
+      svg.setAttribute('height',H);
+      svg.setAttribute('viewBox','0 0 '+W+' '+H);
+    }
+    root.querySelectorAll('.er-schema').forEach(svg=>{
+      let last=-1;
+      function refresh(){
+        const width=svg.getBoundingClientRect().width;
+        if(width===last)return;
+        last=width;
+        if(width)draw(svg);
+      }
+      new ResizeObserver(()=>requestAnimationFrame(refresh)).observe(svg);
+      refresh();
+    });
+  })();
+  </script>
+</main>
+</body>
+</html>

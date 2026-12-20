@@ -1,5 +1,5 @@
 /**
- * プロフィール（SPEC §5）。行は1つだけ（id = 1）。まだなければ既定値として扱う。
+ * プロフィール（SPEC §5）。利用者ごとに1行。まだなければ既定値として扱う。
  */
 
 import { z } from "zod";
@@ -28,11 +28,12 @@ export interface Profile {
   fresh: FreshProfile;
 }
 
-export async function getProfile(db: D1Database): Promise<Profile> {
+export async function getProfile(db: D1Database, userId: number): Promise<Profile> {
   const row = await db
     .prepare(
-      "SELECT atcoder_user_id, fresh_targets, min_difficulty, max_difficulty, fresh_quota FROM profile WHERE id = 1",
+      "SELECT atcoder_user_id, fresh_targets, min_difficulty, max_difficulty, fresh_quota FROM profile WHERE user_id = ?",
     )
+    .bind(userId)
     .first<ProfileRow>();
   if (!row) return { atcoderUserId: null, fresh: DEFAULT_PROFILE };
 
@@ -54,19 +55,20 @@ export async function getProfile(db: D1Database): Promise<Profile> {
   };
 }
 
-export async function getAtcoderUserId(db: D1Database): Promise<string | null> {
-  return (await getProfile(db)).atcoderUserId;
+export async function getAtcoderUserId(db: D1Database, userId: number): Promise<string | null> {
+  return (await getProfile(db, userId)).atcoderUserId;
 }
 
-export async function saveProfile(db: D1Database, p: ProfileBody, now: Date): Promise<void> {
+export async function saveProfile(db: D1Database, userId: number, p: ProfileBody, now: Date): Promise<void> {
   await db
     .prepare(
-      `INSERT INTO profile (id, atcoder_user_id, fresh_targets, min_difficulty, max_difficulty, fresh_quota, updated_at)
-       VALUES (1, ?1, ?2, ?3, ?4, ?5, ?6)
-       ON CONFLICT (id) DO UPDATE SET atcoder_user_id = ?1, fresh_targets = ?2, min_difficulty = ?3,
-         max_difficulty = ?4, fresh_quota = ?5, updated_at = ?6`,
+      `INSERT INTO profile (user_id, atcoder_user_id, fresh_targets, min_difficulty, max_difficulty, fresh_quota, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT (user_id) DO UPDATE SET atcoder_user_id = excluded.atcoder_user_id,
+         fresh_targets = excluded.fresh_targets, min_difficulty = excluded.min_difficulty,
+         max_difficulty = excluded.max_difficulty, fresh_quota = excluded.fresh_quota, updated_at = excluded.updated_at`,
     )
-    .bind(p.atcoderUserId, JSON.stringify(p.targets), p.minDifficulty, p.maxDifficulty, p.freshQuota, now.toISOString())
+    .bind(userId, p.atcoderUserId, JSON.stringify(p.targets), p.minDifficulty, p.maxDifficulty, p.freshQuota, now.toISOString())
     .run();
 }
 
@@ -92,15 +94,15 @@ export async function otherContestsByIds(db: D1Database, ids: readonly string[])
 
 /** その他のコンテストの検索（ID・名前の部分一致。問題が1問以上あるものを、新しい順に20件まで） */
 export async function searchOtherContests(db: D1Database, q: string): Promise<OtherContest[]> {
-  const pattern = `%${q.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
+  // LIKE のパターン上限を避け、記号も入力どおりに検索する。
   const { results } = await db
     .prepare(
       `SELECT c.id, c.title, count(p.id) AS problemCount
        FROM contests c JOIN problems p ON p.contest_id = c.id
-       WHERE c.kind = 'OTHER' AND (c.id LIKE ?1 ESCAPE '\\' OR c.title LIKE ?1 ESCAPE '\\')
+       WHERE c.kind = 'OTHER' AND (instr(lower(c.id), lower(?1)) > 0 OR instr(lower(c.title), lower(?1)) > 0)
        GROUP BY c.id ORDER BY c.start_epoch_second DESC LIMIT 20`,
     )
-    .bind(pattern)
+    .bind(q)
     .all<OtherContest>();
   return results;
 }

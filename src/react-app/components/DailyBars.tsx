@@ -31,7 +31,7 @@ export function DailyBars({ days }: { days: { date: string; blocks: DifficultyBa
   return (
     <Panel aria-labelledby="daily-heading" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-4">
-        <h2 id="daily-heading">直近30日に自力で解いた問題</h2>
+        <h2 id="daily-heading">自力で解いた問題（過去30日間）</h2>
         <p className="text-ink-muted">
           <span className="mr-1 text-[26px] font-black text-ink">{total}</span>問
         </p>
@@ -72,7 +72,7 @@ export function DailyBars({ days }: { days: { date: string; blocks: DifficultyBa
         ))}
       </ul>
       <p className="text-xs text-ink-muted">
-        difficulty は {DIFFICULTY_SOURCE}です。登録・初見・復習で、AC（余裕・苦戦）と申告した問題を数えます。
+        登録・出題時に「AC」「卒業」と申告した問題を数えます。色は difficulty（{DIFFICULTY_SOURCE}）を表します。
       </p>
     </Panel>
   );

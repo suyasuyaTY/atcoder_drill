@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import type { ContestKind } from "../../lib/contest";
 import type { CellStatus } from "../../lib/eligibility";
-import { problemUrl } from "../../lib/problem-id";
+import { contestQuery, problemUrl } from "../../lib/problem-id";
 import { cn } from "@/lib/utils";
 import { DifficultyDot } from "./DifficultyDot";
 
@@ -24,15 +24,28 @@ interface Row {
 /** 見出しと、横にスクロールしても左に残るコンテストの列 */
 const HEAD = "h-10 border-b border-line bg-surface-sub px-2.5 text-left text-xs font-bold text-ink-muted";
 const STICKY = "sticky left-0 z-[1] shadow-[1px_0_0_var(--line-row)]";
-const CONTEST = cn(STICKY, "truncate border-b border-line-row bg-surface px-2.5 text-left text-xs font-bold whitespace-nowrap");
+
+function ContestHeader({ row, kind }: { row: Row; kind: ContestKind }) {
+  const label = kind === "OTHER" ? row.contestId : row.contestId.toUpperCase();
+  return (
+    <th scope="row" className={cn(STICKY, "border-b border-line-row bg-surface text-left", kind === "OTHER" && "align-top")}>
+      <Link
+        to={`/register?q=${encodeURIComponent(contestQuery(label))}`}
+        title={row.title}
+        aria-label={`${label} の問題一覧を開く`}
+        className="block truncate px-2.5 py-5 font-bold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-link"
+      >
+        {label}
+      </Link>
+    </th>
+  );
+}
 
 /**
  * 問題表（DESIGN §4）。ABC / ARC / AGC は問題記号の列にそろえる。
  * その他は記号がコンテストごとにばらばらなので、行の中に問題を並べて折り返す。
  */
 export function ProblemTable({ kind, columns, rows }: { kind: ContestKind; columns: string[] | null; rows: Row[] }) {
-  const contestLabel = (id: string) => (kind === "OTHER" ? id : id.toUpperCase());
-
   if (columns === null) {
     return (
       <table className="w-full table-fixed border-collapse text-xs">
@@ -49,9 +62,7 @@ export function ProblemTable({ kind, columns, rows }: { kind: ContestKind; colum
         <tbody>
           {rows.map((r) => (
             <tr key={r.contestId}>
-              <th scope="row" className={cn(CONTEST, "pt-[18px] align-top")} title={r.title}>
-                {contestLabel(r.contestId)}
-              </th>
+              <ContestHeader row={r} kind={kind} />
               <td className="flex flex-wrap gap-px border-b border-line-row bg-line-row">
                 {r.problems.map((p) => (
                   <ProblemCell key={p.id} contestId={r.contestId} cell={p} showIndex className="w-40" />
@@ -88,9 +99,7 @@ export function ProblemTable({ kind, columns, rows }: { kind: ContestKind; colum
       <tbody>
         {rows.map((r) => (
           <tr key={r.contestId}>
-            <th scope="row" className={CONTEST} title={r.title}>
-              {contestLabel(r.contestId)}
-            </th>
+            <ContestHeader row={r} kind={kind} />
             {columns.map((c) => {
               const cells = r.problems.filter((p) => p.indexNorm === c);
               return (
@@ -117,13 +126,13 @@ export function ProblemTable({ kind, columns, rows }: { kind: ContestKind; colum
 function statusText(s: CellStatus): string {
   switch (s.state) {
     case "fresh":
-      return "初見に出る";
+      return "初見の候補";
     case "off":
-      return "未登録";
+      return "初見の対象外";
     case "waiting":
-      return `あと ${s.days}日`;
+      return `あと${s.days}日`;
     case "unlocked":
-      return `解禁 ${s.days}日`;
+      return s.days === 0 ? "復習可" : `復習可・${s.days}日目`;
     case "graduated":
       return "卒業";
   }
@@ -157,7 +166,7 @@ function ProblemCell({
   className?: string;
 }) {
   const to = cell.cardId !== null ? `/cards/${cell.cardId}` : `/register?q=${encodeURIComponent(problemUrl(contestId, cell.id))}`;
-  const streak = "streak" in cell.status ? ` ・ streak ${cell.status.streak}` : "";
+  const streak = "streak" in cell.status ? ` ・ 習熟度 ${cell.status.streak}` : "";
   const off = cell.status.state === "off";
   return (
     <Link

@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
 import { KIND_LABELS } from "../../lib/contest";
+import { DIFFICULTY_SOURCE } from "../../lib/difficulty";
 import { formatJstDate, formatJstDateTime } from "../../lib/format";
 import { problemUrl } from "../../lib/problem-id";
 import type { Grade } from "../../lib/scheduler";
@@ -64,7 +65,7 @@ function SessionView({ session }: { session: Session }) {
 
   const submit = (item: Item, g: Grade, note: string) =>
     grade.mutate(
-      { position: item.position, body: { grade: g, ...(note.trim() !== "" ? { note: note.trim() } : {}) } },
+      { position: item.position, body: { sessionId: session.id, grade: g, ...(note.trim() !== "" ? { note: note.trim() } : {}) } },
       {
         onSuccess: (res) => {
           setActive(null);
@@ -89,9 +90,9 @@ function SessionView({ session }: { session: Session }) {
     <Page width="narrow">
       <header className="mb-5 flex items-start justify-between gap-4">
         <div>
-          <h1 className="mb-1">{KIND_LABELS[session.kind]} のセッション</h1>
+          <h1 className="mb-1">{session.kind === "ALL" ? "今回の問題" : `${KIND_LABELS[session.kind]}の問題`}</h1>
           <p className="text-ink-muted">
-            {formatJstDateTime(session.drawnAt)} に抽選 ・ 初見 {fresh} ・ 復習 {session.items.length - fresh}
+            {formatJstDateTime(session.drawnAt)} 出題 ・ 初見{fresh}問 ・ 復習{session.items.length - fresh}問
           </p>
         </div>
         <p className="text-[26px] font-black whitespace-nowrap" aria-label="進み具合">
@@ -118,6 +119,7 @@ function SessionView({ session }: { session: Session }) {
           </li>
         ))}
       </ol>
+      <p className="mt-4 text-xs text-ink-muted">difficulty は {DIFFICULTY_SOURCE}です。</p>
     </Page>
   );
 }
@@ -174,7 +176,7 @@ function ActiveItem({
       <h2 className="text-[26px] font-black">{item.title}</h2>
       <div className="flex flex-wrap items-center gap-5">
         {item.source === "fresh" ? (
-          <span className="text-ink-muted">まだ登録していない問題</span>
+          <span className="text-ink-muted">申告するとカードが作られます</span>
         ) : (
           <StreakDots streak={item.streak} />
         )}
@@ -211,7 +213,7 @@ function DoneItem({ item }: { item: Item }) {
       </div>
       <div className="flex shrink-0 items-center gap-4">
         <GradeChip grade={r.grade} />
-        <span className="text-ink-muted">{r.nextReviewAt ? `次は ${formatJstDate(r.nextReviewAt)}` : "卒業"}</span>
+        <span className="text-ink-muted">{r.nextReviewAt ? `${formatJstDate(r.nextReviewAt)}から復習可` : "卒業"}</span>
       </div>
     </div>
   );
