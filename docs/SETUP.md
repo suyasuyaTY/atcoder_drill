@@ -48,7 +48,8 @@ npm run lint
 1. 自分の Cloudflare アカウントで Worker の公開先と新しい D1 を用意します。
 2. `wrangler.jsonc` の `name`、`routes`、`d1_databases` の `database_name` と `database_id` を自分の値に変更します。バインディング `DB` と `run_worker_first` の `/api/*` は維持します。型を再生成します。
 3. 独自の Google Web クライアントを登録してください。環境間でクライアントを共有しません。本番には `DEBUG_TOOLS` を設定しません。公開先の設定と設置者連携は [CLOUDFLARE §7](CLOUDFLARE.md#7-google-ログインへの本番移行) を参照してください。
-4. 自動同期する場合は `scripts/sync-problems.ts` の User-Agent に自分のリポジトリを指定し、フォーク先の Actions に自分の認証情報を設定します。対象の D1 を確認してからワークフローを有効にします。
+4. [ログイン画面](../src/react-app/pages/LoginPage.tsx)の「初めての方へ」を、自分の招待方針と連絡先に変更します。
+5. 自動同期する場合は `scripts/sync-problems.ts` の User-Agent に自分のリポジトリを指定し、フォーク先の Actions に自分の認証情報を設定します。対象の D1 を確認してからワークフローを有効にします。
 
 フォーク先で旧環境の DB、認証情報を流用しません。本人の学習記録を移す場合は [§7](#7-自分の学習データを移す) を参照してください。[ライセンスと第三者の表示](licenses/README.md) も確認してください。
 

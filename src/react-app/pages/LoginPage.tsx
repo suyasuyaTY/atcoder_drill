@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import { ApiError, isUnauthorized, useJoin, useLogin, useLoginStart, useMe } from "../api";
 import { Button, LinkButton } from "../components/Button";
+import { ExternalLink } from "../components/ExternalLink";
 import { Page, Panel, PanelSkeleton } from "../components/Layout";
 import { Notice } from "../components/Notice";
 import { usePageTitle } from "../hooks/usePageTitle";
@@ -81,6 +82,16 @@ export function LoginPage({ invitation }: { invitation?: string | null }) {
         ) : (
           <LoginForm key={attempt} invitation={invitation} destination={destination}
             retry={() => setAttempt((n) => n + 1)} />
+        )}
+        {!joining && (
+          <Panel className="mt-5">
+            <h2>初めての方へ</h2>
+            <p className="mt-2">Cloudflare の無料枠内で運営するため、新規登録は招待制です。</p>
+            <p>対面や X（旧Twitter）で交流のある方には、招待リンクをお送りします。</p>
+            <ExternalLink className="mt-1" href="https://x.com/suyasuyaTY">
+              X で @suyasuyaTY に連絡する
+            </ExternalLink>
+          </Panel>
         )}
       </Page>
     </>
@@ -164,7 +175,7 @@ function LoginForm({ invitation, destination, retry }: {
       <div ref={button} hidden={isPending} />
       {isPending && <p role="status">アカウントを確認しています…</p>}
       <p className="text-ink-muted">{invitation ? "登録済みの場合は、招待を使わずにログインできます。"
-        : "初めての方は招待リンクから登録してください。"}</p>
+        : "招待リンクをお持ちの方は、リンクを開いて登録してください。"}</p>
     </Panel>
   );
 }
